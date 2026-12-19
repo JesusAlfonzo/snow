@@ -32,6 +32,7 @@ type BotHandler struct {
 	accService    *services.AccountService
 	catService    *services.CategoryService
 	budgetService *services.BudgetService
+	invService    *services.InvestmentService
 	publisher     sse.Publisher
 	logger        *slog.Logger
 }
@@ -39,6 +40,10 @@ type BotHandler struct {
 func (b *BotHandler) SetAlertHooks(budgetService *services.BudgetService, publisher sse.Publisher) {
 	b.budgetService = budgetService
 	b.publisher = publisher
+}
+
+func (b *BotHandler) SetInvestmentService(invService *services.InvestmentService) {
+	b.invService = invService
 }
 
 func NewBotHandler(
@@ -147,6 +152,8 @@ func (b *BotHandler) handleMessage(ctx context.Context, msg *Message) error {
 		return b.handleSetRate(ctx, chatID, text)
 	case "/tasas":
 		return b.handleGetRates(ctx, chatID)
+	case "/inv":
+		return b.handleUpdateInvestment(ctx, chatID, user, fields)
 	default:
 		return b.sender.SendMessage(ctx, chatID, "Comando desconocido. Envía /ayuda para ver la lista de comandos.", nil)
 	}
@@ -356,6 +363,35 @@ func (b *BotHandler) handleSetRate(ctx context.Context, chatID int64, text strin
 	return b.sender.SendMessage(ctx, chatID, fmt.Sprintf("✅ Tasa registrada: 1 %s = %s %s (%s)", created.FromCurrency, created.Rate.StringFixed(4), created.ToCurrency, created.Source), nil)
 }
 
+func (b *BotHandler) handleUpdateInvestment(ctx context.Context, chatID int64, user sqlc.User, fields []string) error {
+	if b.invService == nil {
+		return b.sender.SendMessage(ctx, chatID, "Módulo de inversiones no configurado.", nil)
+	}
+	if len(fields) < 3 {
+		return b.sender.SendMessage(ctx, chatID, "Uso correcto: /inv <activo> <nuevo_valor>\nEj: /inv BTC 1250,50", nil)
+	}
+
+	newVal, err := ParseDecimalAmount(fields[len(fields)-1])
+	if err != nil {
+		return b.sender.SendMessage(ctx, chatID, "❌ Valor inválido: "+err.Error(), nil)
+	}
+	assetQuery := strings.Join(fields[1:len(fields)-1], " ")
+
+	updated, err := b.invService.UpdateValueByNameOrSymbol(ctx, user.ID, assetQuery, newVal)
+	if err != nil {
+		return b.sender.SendMessage(ctx, chatID, fmt.Sprintf("❌ No encontré un activo llamado %q.", assetQuery), nil)
+	}
+
+	return b.sender.SendMessage(ctx, chatID, fmt.Sprintf(
+		"✅ Valor actualizado: %s\n• Valor actual: %s %s\n• Costo base: %s %s\n• Rendimiento: %s %s (%s%%)",
+		updated.Name,
+		updated.CurrentValue.StringFixed(2), updated.CurrencyCode,
+		updated.CostBasis.StringFixed(2), updated.CurrencyCode,
+		updated.UnrealizedPnL.StringFixed(2), updated.CurrencyCode,
+		updated.ROIPct.StringFixed(2),
+	), nil)
+}
+
 func (b *BotHandler) handleGetRates(ctx context.Context, chatID int64) error {
 	sources := []struct {
 		from   string
@@ -499,6 +535,7 @@ func helpMessage() string {
 		"• /tasa <valor> [fuente] — Registrar tasa manual (BCV, Binance P2P, Manual)",
 		"  Ej: /tasa 54,80 BCV",
 		"• /tasas — Ver últimas tasas registradas por fuente",
+		"• /inv <activo> <nuevo_valor> — Actualizar valor de inversión (Ej: /inv BTC 1250,50)",
 		"• /ayuda — Mostrar esta ayuda",
 	}, "\n")
 }

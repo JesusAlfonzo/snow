@@ -70,6 +70,7 @@ func main() {
 	accountService := services.NewAccountService(queries)
 	categoryService := services.NewCategoryService(queries)
 	budgetService := services.NewBudgetService(queries)
+	investmentService := services.NewInvestmentService(queries, txRunner)
 
 	var (
 		botClient  *telegram.HTTPBotClient
@@ -92,6 +93,7 @@ func main() {
 			logger,
 		)
 		botHandler.SetAlertHooks(budgetService, sse.NewRedisPublisher(redisClient))
+		botHandler.SetInvestmentService(investmentService)
 		notifier = botHandler
 	} else {
 		logger.Info("TELEGRAM_BOT_TOKEN not set; running worker without Telegram bot polling")

@@ -83,6 +83,8 @@ func main() {
 	csvService := services.NewCSVService(queries, txRunner)
 	cardService := services.NewCardService(queries, txRunner)
 	budgetService := services.NewBudgetService(queries)
+	investmentService := services.NewInvestmentService(queries, txRunner)
+	analyticsService := services.NewAnalyticsService(queries)
 
 	var botSender telegram.BotSender
 	if cfg.TelegramBotToken != "" {
@@ -101,6 +103,8 @@ func main() {
 	csvHandler := handlers.NewCSVHandler(csvService, ssePublisher, logger)
 	cardHandler := handlers.NewCardHandler(cardService, ssePublisher, logger)
 	budgetHandler := handlers.NewBudgetHandler(budgetService, logger)
+	investmentHandler := handlers.NewInvestmentHandler(investmentService, ssePublisher, logger)
+	analyticsHandler := handlers.NewAnalyticsHandler(analyticsService, logger)
 	sseHandler := handlers.NewSSEHandler(redisClient, tokenManager, logger)
 	telegramStore := telegram.NewRedisStateStore(redisClient)
 	telegramHandler := handlers.NewTelegramHandler(telegramStore, logger)
@@ -203,7 +207,16 @@ func main() {
 				b.Get("/summary", budgetHandler.Summary)
 			})
 
+			protected.Route("/investments", func(inv chi.Router) {
+				inv.Post("/", investmentHandler.Create)
+				inv.Get("/", investmentHandler.List)
+				inv.Delete("/{id}", investmentHandler.Delete)
+				inv.Post("/{id}/movements", investmentHandler.RecordMovement)
+			})
+
 			protected.Get("/analytics/ant-expenses", budgetHandler.AntExpenses)
+			protected.Get("/analytics/pnl", analyticsHandler.PnL)
+			protected.Get("/analytics/fx-gap", analyticsHandler.FXGap)
 
 			protected.Post("/telegram/link-code", telegramHandler.CreateLinkCode)
 		})
