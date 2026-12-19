@@ -273,20 +273,35 @@ func (s *SubscriptionService) Delete(ctx context.Context, userID, subID uuid.UUI
 	return nil
 }
 
+type DueSubscriptionResult struct {
+	Subscription   sqlc.Subscription
+	Transaction    sqlc.Transaction
+	TelegramChatID pgtype.Int8
+}
+
 // ProcessDueSubscriptions finds all active subscriptions due on or before asOf,
 // atomically advances next_run_at (optimistically locked for idempotency), and creates
 // a 'pendiente' transaction with origin 'suscripcion' without affecting real account balances.
 func (s *SubscriptionService) ProcessDueSubscriptions(ctx context.Context, asOf time.Time) (int, error) {
+	results, err := s.ProcessDueSubscriptionsDetailed(ctx, asOf)
+	return len(results), err
+}
+
+func (s *SubscriptionService) ProcessDueSubscriptionsDetailed(ctx context.Context, asOf time.Time) ([]DueSubscriptionResult, error) {
 	cutoff := dateOnlyUTC(asOf)
 	dueSubs, err := s.queries.ListDueSubscriptions(ctx, pgtype.Date{Time: cutoff, Valid: true})
 	if err != nil {
-		return 0, fmt.Errorf("list due subscriptions: %w", err)
+		return nil, fmt.Errorf("list due subscriptions: %w", err)
 	}
 
-	processed := 0
+	results := make([]DueSubscriptionResult, 0, len(dueSubs))
 	for _, sub := range dueSubs {
 		nextRun := ComputeNextRunDate(sub.NextRunAt.Time, sub.Frequency, sub.BillingDay)
-		createdPending := false
+		var (
+			createdTx      sqlc.Transaction
+			telegramChatID pgtype.Int8
+			createdPending bool
+		)
 
 		txErr := s.txRunner.WithTx(ctx, func(q sqlc.Querier) error {
 			// Optimistic lock on next_run_at guarantees idempotency if the job runs twice concurrently or on the same day.
@@ -306,6 +321,7 @@ func (s *SubscriptionService) ProcessDueSubscriptions(ctx context.Context, asOf 
 			if err != nil {
 				return fmt.Errorf("get subscription user: %w", err)
 			}
+			telegramChatID = user.TelegramChatID
 
 			rateApplied, refugeAmount, err := resolveRefugeEquivalent(
 				ctx,
@@ -319,7 +335,7 @@ func (s *SubscriptionService) ProcessDueSubscriptions(ctx context.Context, asOf 
 				return fmt.Errorf("resolve refuge rate for subscription %s: %w", sub.ID, err)
 			}
 
-			_, err = q.CreateTransaction(ctx, sqlc.CreateTransactionParams{
+			createdTx, err = q.CreateTransaction(ctx, sqlc.CreateTransactionParams{
 				UserID:              sub.UserID,
 				Type:                "gasto",
 				AccountID:           sub.AccountID,
@@ -342,14 +358,18 @@ func (s *SubscriptionService) ProcessDueSubscriptions(ctx context.Context, asOf 
 			return nil
 		})
 		if txErr != nil {
-			return processed, txErr
+			return results, txErr
 		}
 		if createdPending {
-			processed++
+			results = append(results, DueSubscriptionResult{
+				Subscription:   sub,
+				Transaction:    createdTx,
+				TelegramChatID: telegramChatID,
+			})
 		}
 	}
 
-	return processed, nil
+	return results, nil
 }
 
 // ComputeNextRunDate calculates the next billing date for a subscription,

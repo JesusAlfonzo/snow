@@ -356,6 +356,61 @@ func (s *TransactionService) UpdateStatus(ctx context.Context, userID, txID uuid
 	return updated, nil
 }
 
+func (s *TransactionService) ConfirmWithNewAmount(ctx context.Context, userID, txID uuid.UUID, newAmount decimal.Decimal) (sqlc.Transaction, error) {
+	if !newAmount.IsPositive() {
+		return sqlc.Transaction{}, validationError("amount must be strictly greater than zero")
+	}
+
+	var updated sqlc.Transaction
+	err := s.txRunner.WithTx(ctx, func(q sqlc.Querier) error {
+		existing, err := q.GetTransactionByID(ctx, sqlc.GetTransactionByIDParams{
+			ID:     txID,
+			UserID: userID,
+		})
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("get transaction: %w", err)
+		}
+		if existing.Status != "pendiente" {
+			return validationError("transaction is already confirmed")
+		}
+
+		rateApplied, refugeAmount, err := resolveRefugeEquivalent(
+			ctx,
+			q,
+			newAmount,
+			existing.CurrencyCode,
+			existing.RefugeCurrencyCode,
+			decimal.NullDecimal{Decimal: existing.ExchangeRateApplied, Valid: existing.CurrencyCode != existing.RefugeCurrencyCode},
+		)
+		if err != nil {
+			return err
+		}
+
+		updated, err = q.UpdateTransactionAmountAndConfirm(ctx, sqlc.UpdateTransactionAmountAndConfirmParams{
+			ID:                  txID,
+			UserID:              userID,
+			Amount:              newAmount.Round(4),
+			ExchangeRateApplied: rateApplied.Round(6),
+			RefugeAmount:        refugeAmount.Round(4),
+		})
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("confirm transaction with new amount: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return sqlc.Transaction{}, err
+	}
+
+	return updated, nil
+}
+
 func (s *TransactionService) Delete(ctx context.Context, userID, txID uuid.UUID) error {
 	return s.txRunner.WithTx(ctx, func(q sqlc.Querier) error {
 		rows, err := q.DeleteTransaction(ctx, sqlc.DeleteTransactionParams{
