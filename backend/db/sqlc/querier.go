@@ -6,11 +6,30 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/google/uuid"
 )
 
 type Querier interface {
+	CreateAccount(ctx context.Context, arg CreateAccountParams) (Account, error)
+	CreateCategory(ctx context.Context, arg CreateCategoryParams) (Category, error)
+	CreateExchangeRate(ctx context.Context, arg CreateExchangeRateParams) (ExchangeRate, error)
+	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
+	DeleteAccount(ctx context.Context, arg DeleteAccountParams) (int64, error)
+	DeleteCategory(ctx context.Context, arg DeleteCategoryParams) (int64, error)
+	GetAccountWithBalance(ctx context.Context, arg GetAccountWithBalanceParams) (GetAccountWithBalanceRow, error)
+	GetCategoryByID(ctx context.Context, arg GetCategoryByIDParams) (Category, error)
 	GetCurrency(ctx context.Context, code string) (Currency, error)
+	GetLatestExchangeRateByPair(ctx context.Context, arg GetLatestExchangeRateByPairParams) (ExchangeRate, error)
+	GetLatestExchangeRateByPairAndSource(ctx context.Context, arg GetLatestExchangeRateByPairAndSourceParams) (ExchangeRate, error)
+	GetUserByEmail(ctx context.Context, email string) (User, error)
+	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
+	ListAccountsWithBalanceByUser(ctx context.Context, userID uuid.UUID) ([]ListAccountsWithBalanceByUserRow, error)
+	ListCategoriesByUser(ctx context.Context, arg ListCategoriesByUserParams) ([]Category, error)
 	ListCurrencies(ctx context.Context) ([]Currency, error)
+	ListExchangeRates(ctx context.Context, arg ListExchangeRatesParams) ([]ExchangeRate, error)
+	UpdateAccount(ctx context.Context, arg UpdateAccountParams) (Account, error)
+	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (Category, error)
 }
 
 var _ Querier = (*Queries)(nil)
