@@ -99,35 +99,61 @@ func (s *ExchangeRateService) GetLatest(ctx context.Context, fromCurrency, toCur
 		return sqlc.ExchangeRate{}, validationError("from and to currencies must be different")
 	}
 
-	var (
-		rate sqlc.ExchangeRate
-		err  error
-	)
-
 	if src != "" {
 		if _, ok := validExchangeRateSources[src]; !ok {
 			return sqlc.ExchangeRate{}, validationError("invalid source: must be BCV, Binance P2P, or Manual")
 		}
-		rate, err = s.queries.GetLatestExchangeRateByPairAndSource(ctx, sqlc.GetLatestExchangeRateByPairAndSourceParams{
-			FromCurrency: from,
-			ToCurrency:   to,
-			Source:       src,
-		})
-	} else {
-		rate, err = s.queries.GetLatestExchangeRateByPair(ctx, sqlc.GetLatestExchangeRateByPairParams{
-			FromCurrency: from,
-			ToCurrency:   to,
-		})
 	}
 
+	// 1. Try direct pair FROM -> TO
+	rate, err := lookupLatestRate(ctx, s.queries, from, to, src)
+	if err == nil {
+		return rate, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return sqlc.ExchangeRate{}, fmt.Errorf("get latest exchange rate: %w", err)
+	}
+
+	// 2. Automatic bidirectional fallback to inverse pair TO -> FROM (1 / rate using shopspring/decimal)
+	inverse, err := lookupLatestRate(ctx, s.queries, to, from, src)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return sqlc.ExchangeRate{}, ErrNotFound
 		}
-		return sqlc.ExchangeRate{}, fmt.Errorf("get latest exchange rate: %w", err)
+		return sqlc.ExchangeRate{}, fmt.Errorf("get latest inverse exchange rate: %w", err)
+	}
+	if !inverse.Rate.IsPositive() {
+		return sqlc.ExchangeRate{}, ErrNotFound
 	}
 
-	return rate, nil
+	computedRate := decimal.NewFromInt(1).DivRound(inverse.Rate, 6)
+	if !computedRate.IsPositive() {
+		return sqlc.ExchangeRate{}, validationError("inverse exchange rate underflow for %s/%s", from, to)
+	}
+
+	return sqlc.ExchangeRate{
+		ID:           inverse.ID,
+		FromCurrency: from,
+		ToCurrency:   to,
+		Rate:         computedRate,
+		Source:       inverse.Source,
+		RecordedAt:   inverse.RecordedAt,
+		CreatedAt:    inverse.CreatedAt,
+	}, nil
+}
+
+func lookupLatestRate(ctx context.Context, q sqlc.Querier, from, to, source string) (sqlc.ExchangeRate, error) {
+	if source != "" {
+		return q.GetLatestExchangeRateByPairAndSource(ctx, sqlc.GetLatestExchangeRateByPairAndSourceParams{
+			FromCurrency: from,
+			ToCurrency:   to,
+			Source:       source,
+		})
+	}
+	return q.GetLatestExchangeRateByPair(ctx, sqlc.GetLatestExchangeRateByPairParams{
+		FromCurrency: from,
+		ToCurrency:   to,
+	})
 }
 
 func (s *ExchangeRateService) List(ctx context.Context, input ListExchangeRatesInput) ([]sqlc.ExchangeRate, error) {

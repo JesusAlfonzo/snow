@@ -20,6 +20,7 @@ type Config struct {
 	TelegramBotToken  string
 	BCVRateURL        string
 	BinanceP2PURL     string
+	FrontendOrigin    string
 }
 
 func Load() (Config, error) {
@@ -50,6 +51,7 @@ func Load() (Config, error) {
 		TelegramBotToken:  getEnv("TELEGRAM_BOT_TOKEN", ""),
 		BCVRateURL:        getEnv("BCV_RATE_URL", "https://ve.dolarapi.com/v1/dolares/oficial"),
 		BinanceP2PURL:     getEnv("BINANCE_P2P_URL", "https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search"),
+		FrontendOrigin:    getEnv("FRONTEND_ORIGIN", "http://localhost:3000"),
 	}
 
 	if cfg.DatabaseURL == "" {

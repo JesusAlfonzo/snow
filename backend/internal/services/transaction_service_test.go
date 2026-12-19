@@ -216,8 +216,8 @@ func TestTransactionService_IncomeExpenseAndRefugePrecision(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error creating VES expense: %v", err)
 	}
-	if !exp.ExchangeRateApplied.Equal(mustDecimal(t, "54.500000")) {
-		t.Fatalf("expected applied rate 54.500000, got %s", exp.ExchangeRateApplied.String())
+	if !exp.ExchangeRateApplied.Equal(mustDecimal(t, "0.018349")) {
+		t.Fatalf("expected inverse applied rate 0.018349 (1/54.50), got %s", exp.ExchangeRateApplied.StringFixed(6))
 	}
 	if !exp.RefugeAmount.Equal(mustDecimal(t, "5.0000")) || exp.RefugeCurrencyCode != "USD" {
 		t.Fatalf("expected refuge_amount 5.0000 USD, got %s %s", exp.RefugeAmount.StringFixed(4), exp.RefugeCurrencyCode)

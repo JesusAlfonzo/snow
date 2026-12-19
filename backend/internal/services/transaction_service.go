@@ -478,13 +478,17 @@ func resolveRefugeEquivalent(
 		return decimal.Zero, decimal.Zero, fmt.Errorf("lookup direct exchange rate: %w", err)
 	}
 
-	// Automatic lookup: inverse pair (refugeCurrency -> srcCurrency)
+	// Automatic lookup: inverse pair (refugeCurrency -> srcCurrency) -> compute 1 / rate using shopspring/decimal
 	inverseRate, err := q.GetLatestExchangeRateByPair(ctx, sqlc.GetLatestExchangeRateByPairParams{
 		FromCurrency: refugeCurrency,
 		ToCurrency:   srcCurrency,
 	})
 	if err == nil {
-		return inverseRate.Rate.Round(6), amount.DivRound(inverseRate.Rate, 4), nil
+		effectiveRate := decimalOne.DivRound(inverseRate.Rate, 6)
+		if !effectiveRate.IsPositive() {
+			return decimal.Zero, decimal.Zero, validationError("inverse exchange rate underflow for %s/%s", srcCurrency, refugeCurrency)
+		}
+		return effectiveRate, amount.DivRound(inverseRate.Rate, 4), nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return decimal.Zero, decimal.Zero, fmt.Errorf("lookup inverse exchange rate: %w", err)
@@ -533,13 +537,17 @@ func resolveCrossCurrencyTransfer(
 		return decimal.Zero, decimal.Zero, fmt.Errorf("lookup transfer direct rate: %w", err)
 	}
 
-	// Lookup inverse pair (toCurrency -> fromCurrency)
+	// Lookup inverse pair (toCurrency -> fromCurrency) -> compute 1 / rate using shopspring/decimal
 	inverseRate, err := q.GetLatestExchangeRateByPair(ctx, sqlc.GetLatestExchangeRateByPairParams{
 		FromCurrency: toCurrency,
 		ToCurrency:   fromCurrency,
 	})
 	if err == nil {
-		return inverseRate.Rate.Round(6), amount.DivRound(inverseRate.Rate, 4), nil
+		effectiveRate := decimalOne.DivRound(inverseRate.Rate, 6)
+		if !effectiveRate.IsPositive() {
+			return decimal.Zero, decimal.Zero, validationError("inverse exchange rate underflow for transfer %s -> %s", fromCurrency, toCurrency)
+		}
+		return effectiveRate, amount.DivRound(inverseRate.Rate, 4), nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return decimal.Zero, decimal.Zero, fmt.Errorf("lookup transfer inverse rate: %w", err)

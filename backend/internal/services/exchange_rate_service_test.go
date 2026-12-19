@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
 
 	"snow/backend/db/sqlc"
@@ -170,5 +171,60 @@ func TestCategoryService_Validation(t *testing.T) {
 	}
 	if !cat.IsAntExpense {
 		t.Fatal("expected IsAntExpense to be true")
+	}
+}
+
+func TestExchangeRateService_GetLatestBidirectionalInversePair(t *testing.T) {
+	// Case 1: Only USD/VES = 54.500000 exists -> requesting VES/USD returns 1 / 54.50 = 0.018349
+	stub1 := &stubQuerier{
+		getLatestByPairFn: func(_ context.Context, arg sqlc.GetLatestExchangeRateByPairParams) (sqlc.ExchangeRate, error) {
+			if arg.FromCurrency == "USD" && arg.ToCurrency == "VES" {
+				return sqlc.ExchangeRate{
+					ID:           uuid.New(),
+					FromCurrency: "USD",
+					ToCurrency:   "VES",
+					Rate:         mustDecimal(t, "54.500000"),
+					Source:       "BCV",
+				}, nil
+			}
+			return sqlc.ExchangeRate{}, pgx.ErrNoRows
+		},
+	}
+
+	svc1 := NewExchangeRateService(stub1)
+	vesToUSD, err := svc1.GetLatest(context.Background(), "VES", "USD", "")
+	if err != nil {
+		t.Fatalf("expected inverse VES/USD lookup to succeed, got %v", err)
+	}
+	if vesToUSD.FromCurrency != "VES" || vesToUSD.ToCurrency != "USD" {
+		t.Fatalf("expected pair VES/USD, got %s/%s", vesToUSD.FromCurrency, vesToUSD.ToCurrency)
+	}
+	if !vesToUSD.Rate.Equal(mustDecimal(t, "0.018349")) {
+		t.Fatalf("expected 1/54.50 = 0.018349, got %s", vesToUSD.Rate.StringFixed(6))
+	}
+
+	// Case 2: Only VES/USD = 0.020000 exists -> requesting USD/VES returns 1 / 0.02 = 50.000000
+	stub2 := &stubQuerier{
+		getLatestByPairFn: func(_ context.Context, arg sqlc.GetLatestExchangeRateByPairParams) (sqlc.ExchangeRate, error) {
+			if arg.FromCurrency == "VES" && arg.ToCurrency == "USD" {
+				return sqlc.ExchangeRate{
+					ID:           uuid.New(),
+					FromCurrency: "VES",
+					ToCurrency:   "USD",
+					Rate:         mustDecimal(t, "0.020000"),
+					Source:       "Manual",
+				}, nil
+			}
+			return sqlc.ExchangeRate{}, pgx.ErrNoRows
+		},
+	}
+
+	svc2 := NewExchangeRateService(stub2)
+	usdToVES, err := svc2.GetLatest(context.Background(), "USD", "VES", "")
+	if err != nil {
+		t.Fatalf("expected inverse USD/VES lookup to succeed, got %v", err)
+	}
+	if !usdToVES.Rate.Equal(mustDecimal(t, "50.000000")) {
+		t.Fatalf("expected 1/0.02 = 50.000000, got %s", usdToVES.Rate.StringFixed(6))
 	}
 }

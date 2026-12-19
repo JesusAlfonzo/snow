@@ -259,6 +259,9 @@ func TestDebtService_PartialSameCurrency_FullCrossCurrency_AndOverpaymentBlock(t
 	if !res2.Payment.AmountInDebtCurrency.Equal(mustDecimal(t, "60.0000")) {
 		t.Fatalf("expected amount_in_debt_currency 60.0000 USD, got %s", res2.Payment.AmountInDebtCurrency.StringFixed(4))
 	}
+	if !res2.Payment.ExchangeRateApplied.Equal(mustDecimal(t, "0.018349")) {
+		t.Fatalf("expected inverse exchange_rate_applied 0.018349 (1/54.50), got %s", res2.Payment.ExchangeRateApplied.StringFixed(6))
+	}
 	if !res2.PaidAmount.Equal(mustDecimal(t, "100.0000")) || !res2.RemainingAmount.Equal(decimal.Zero) {
 		t.Fatalf("expected paid=100.0000 remaining=0, got paid=%s remaining=%s", res2.PaidAmount.StringFixed(4), res2.RemainingAmount.StringFixed(4))
 	}

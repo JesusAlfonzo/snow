@@ -20,6 +20,7 @@ import (
 	"snow/backend/internal/config"
 	"snow/backend/internal/handlers"
 	"snow/backend/internal/services"
+	"snow/backend/internal/sse"
 	"snow/backend/internal/telegram"
 )
 
@@ -69,6 +70,7 @@ func main() {
 
 	queries := sqlc.New(dbPool)
 	txRunner := services.NewPGXTxRunner(dbPool)
+	ssePublisher := sse.NewRedisPublisher(redisClient)
 
 	authService := services.NewAuthService(queries, tokenManager)
 	exchangeRateService := services.NewExchangeRateService(queries)
@@ -77,6 +79,8 @@ func main() {
 	transactionService := services.NewTransactionService(queries, txRunner)
 	debtService := services.NewDebtService(queries, txRunner)
 	subscriptionService := services.NewSubscriptionService(queries, txRunner)
+	dashboardService := services.NewDashboardService(queries)
+	csvService := services.NewCSVService(queries, txRunner)
 
 	healthHandler := handlers.NewHealthHandler(dbPool, redisClient, logger)
 	authHandler := handlers.NewAuthHandler(authService, logger)
@@ -86,6 +90,9 @@ func main() {
 	transactionHandler := handlers.NewTransactionHandler(transactionService, logger)
 	debtHandler := handlers.NewDebtHandler(debtService, logger)
 	subscriptionHandler := handlers.NewSubscriptionHandler(subscriptionService, logger)
+	dashboardHandler := handlers.NewDashboardHandler(dashboardService, logger)
+	csvHandler := handlers.NewCSVHandler(csvService, ssePublisher, logger)
+	sseHandler := handlers.NewSSEHandler(redisClient, tokenManager, logger)
 	telegramStore := telegram.NewRedisStateStore(redisClient)
 	telegramHandler := handlers.NewTelegramHandler(telegramStore, logger)
 
@@ -94,11 +101,16 @@ func main() {
 	router.Use(middleware.RealIP)
 	router.Use(middleware.Logger)
 	router.Use(middleware.Recoverer)
-	router.Use(middleware.Timeout(30 * time.Second))
+	router.Use(corsMiddleware(cfg.FrontendOrigin))
 
 	router.Get("/health", healthHandler.ServeHTTP)
 
+	// Long-lived SSE endpoint (no request timeout middleware)
+	router.Get("/api/v1/events", sseHandler.Stream)
+
 	router.Route("/api/v1", func(r chi.Router) {
+		r.Use(middleware.Timeout(30 * time.Second))
+
 		r.Post("/auth/register", authHandler.Register)
 		r.Post("/auth/login", authHandler.Login)
 
@@ -106,6 +118,7 @@ func main() {
 			protected.Use(auth.Middleware(tokenManager, logger))
 
 			protected.Get("/auth/me", authHandler.Me)
+			protected.Get("/dashboard/summary", dashboardHandler.Summary)
 
 			protected.Route("/exchange-rates", func(er chi.Router) {
 				er.Post("/", exchangeRateHandler.Create)
@@ -135,6 +148,13 @@ func main() {
 				t.Get("/{id}", transactionHandler.GetByID)
 				t.Patch("/{id}/status", transactionHandler.UpdateStatus)
 				t.Delete("/{id}", transactionHandler.Delete)
+				t.Post("/import-csv", csvHandler.ImportCSV)
+			})
+
+			protected.Route("/csv-templates", func(ct chi.Router) {
+				ct.Post("/", csvHandler.CreateTemplate)
+				ct.Get("/", csvHandler.ListTemplates)
+				ct.Delete("/{id}", csvHandler.DeleteTemplate)
 			})
 
 			protected.Route("/debts", func(d chi.Router) {
@@ -163,7 +183,7 @@ func main() {
 		Addr:         ":" + cfg.APIPort,
 		Handler:      router,
 		ReadTimeout:  10 * time.Second,
-		WriteTimeout: 30 * time.Second,
+		WriteTimeout: 0, // Required for long-lived SSE connections
 		IdleTimeout:  60 * time.Second,
 	}
 
@@ -192,5 +212,22 @@ func main() {
 			os.Exit(1)
 		}
 		logger.Info("HTTP server stopped cleanly")
+	}
+}
+
+func corsMiddleware(allowedOrigin string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Access-Control-Allow-Origin", allowedOrigin)
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Accept, Authorization, Content-Type, Cache-Control")
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
+
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
 	}
 }
