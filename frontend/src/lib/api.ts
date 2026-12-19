@@ -1,0 +1,169 @@
+import type {
+  Account,
+  AuthResponse,
+  Category,
+  CSVImportResult,
+  CSVImportRowInput,
+  CSVTemplate,
+  DashboardSummary,
+  Debt,
+  ExchangeRate,
+  Subscription,
+  TelegramLinkCodeResponse,
+  Transaction,
+  UserProfile,
+} from "./types";
+
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "http://localhost:8080/api/v1";
+
+const TOKEN_STORAGE_KEY = "snow_auth_token";
+
+export function getStoredToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+}
+
+export function setStoredToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  if (token) {
+    window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  } else {
+    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
+export class APIError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getStoredToken();
+  const headers = new Headers(init.headers);
+  if (!headers.has("Content-Type") && init.body) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const resp = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers,
+  });
+
+  if (resp.status === 204) {
+    return undefined as T;
+  }
+
+  const data = (await resp.json().catch(() => ({}))) as { error?: string };
+  if (!resp.ok) {
+    throw new APIError(resp.status, data.error ?? `HTTP ${resp.status}`);
+  }
+
+  return data as T;
+}
+
+export const api = {
+  // Auth
+  register: (body: { email: string; password: string; name: string; default_currency?: string }) =>
+    request<AuthResponse>("/auth/register", { method: "POST", body: JSON.stringify(body) }),
+  login: (body: { email: string; password: string }) =>
+    request<AuthResponse>("/auth/login", { method: "POST", body: JSON.stringify(body) }),
+  me: () => request<UserProfile>("/auth/me"),
+
+  // Dashboard
+  getDashboardSummary: () => request<DashboardSummary>("/dashboard/summary"),
+
+  // Accounts
+  listAccounts: () => request<Account[]>("/accounts"),
+  createAccount: (body: { name: string; type: string; currency_code: string; initial_balance: string }) =>
+    request<Account>("/accounts", { method: "POST", body: JSON.stringify(body) }),
+  deleteAccount: (id: string) => request<void>(`/accounts/${id}`, { method: "DELETE" }),
+
+  // Categories
+  listCategories: () => request<Category[]>("/categories"),
+  createCategory: (body: { name: string; type: "ingreso" | "gasto"; is_ant_expense: boolean }) =>
+    request<Category>("/categories", { method: "POST", body: JSON.stringify(body) }),
+  deleteCategory: (id: string) => request<void>(`/categories/${id}`, { method: "DELETE" }),
+
+  // Exchange Rates
+  listExchangeRates: () => request<ExchangeRate[]>("/exchange-rates?limit=30"),
+  createExchangeRate: (body: { from_currency: string; to_currency: string; rate: string; source: string }) =>
+    request<ExchangeRate>("/exchange-rates", { method: "POST", body: JSON.stringify(body) }),
+
+  // Transactions
+  listTransactions: (query = "") => request<Transaction[]>(`/transactions${query}`),
+  createTransaction: (body: {
+    type: "ingreso" | "gasto" | "transferencia" | "ajuste_cambiario";
+    account_id: string;
+    destination_account_id?: string | null;
+    category_id?: string | null;
+    amount: string;
+    destination_amount?: string | null;
+    exchange_rate_applied?: string | null;
+    status?: "confirmado" | "pendiente";
+    notes?: string;
+  }) => request<Transaction>("/transactions", { method: "POST", body: JSON.stringify(body) }),
+  updateTransactionStatus: (id: string, status: "confirmado" | "pendiente") =>
+    request<Transaction>(`/transactions/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
+  deleteTransaction: (id: string) => request<void>(`/transactions/${id}`, { method: "DELETE" }),
+
+  // Debts
+  listDebts: () => request<Debt[]>("/debts"),
+  createDebt: (body: {
+    direction: "por_pagar" | "por_cobrar";
+    counterparty: string;
+    original_amount: string;
+    currency_code: string;
+    due_at?: string;
+    notes?: string;
+  }) => request<Debt>("/debts", { method: "POST", body: JSON.stringify(body) }),
+  deleteDebt: (id: string) => request<void>(`/debts/${id}`, { method: "DELETE" }),
+  registerDebtPayment: (
+    debtID: string,
+    body: {
+      account_id: string;
+      payment_amount: string;
+      exchange_rate_applied?: string | null;
+      notes?: string;
+    }
+  ) => request<unknown>(`/debts/${debtID}/payments`, { method: "POST", body: JSON.stringify(body) }),
+
+  // Subscriptions
+  listSubscriptions: () => request<Subscription[]>("/subscriptions"),
+  createSubscription: (body: {
+    name: string;
+    expected_amount: string;
+    currency_code: string;
+    account_id: string;
+    category_id?: string | null;
+    frequency: string;
+    billing_day: number;
+    next_run_at: string;
+  }) => request<Subscription>("/subscriptions", { method: "POST", body: JSON.stringify(body) }),
+  deleteSubscription: (id: string) => request<void>(`/subscriptions/${id}`, { method: "DELETE" }),
+
+  // CSV Templates & Import
+  listCSVTemplates: () => request<CSVTemplate[]>("/csv-templates"),
+  createCSVTemplate: (body: {
+    name: string;
+    default_account_id?: string | null;
+    date_format: string;
+    delimiter: string;
+    column_mapping: Record<string, string>;
+  }) => request<CSVTemplate>("/csv-templates", { method: "POST", body: JSON.stringify(body) }),
+  deleteCSVTemplate: (id: string) => request<void>(`/csv-templates/${id}`, { method: "DELETE" }),
+  importCSV: (body: { account_id: string; date_format: string; rows: CSVImportRowInput[] }) =>
+    request<CSVImportResult>("/transactions/import-csv", { method: "POST", body: JSON.stringify(body) }),
+
+  // Telegram
+  createTelegramLinkCode: () => request<TelegramLinkCodeResponse>("/telegram/link-code", { method: "POST" }),
+};
