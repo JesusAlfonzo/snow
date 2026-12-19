@@ -7,14 +7,15 @@ import (
 )
 
 type Config struct {
-	AppEnv        string
-	APIPort       string
-	DatabaseURL   string
-	RedisAddr     string
-	RedisPassword string
-	RedisDB       int
-	JWTSecret     string
-	JWTTTLHours   int
+	AppEnv            string
+	APIPort           string
+	DatabaseURL       string
+	RedisAddr         string
+	RedisPassword     string
+	RedisDB           int
+	JWTSecret         string
+	JWTTTLHours       int
+	SubscriptionsCron string
 }
 
 func Load() (Config, error) {
@@ -32,14 +33,15 @@ func Load() (Config, error) {
 	}
 
 	cfg := Config{
-		AppEnv:        getEnv("APP_ENV", "development"),
-		APIPort:       getEnv("API_PORT", "8080"),
-		DatabaseURL:   getEnv("DATABASE_URL", "postgres://snow:snow_dev_password@localhost:5432/snow_db?sslmode=disable"),
-		RedisAddr:     getEnv("REDIS_ADDR", "localhost:6379"),
-		RedisPassword: getEnv("REDIS_PASSWORD", ""),
-		RedisDB:       redisDB,
-		JWTSecret:     getEnv("JWT_SECRET", "dev_insecure_jwt_secret_change_in_production"),
-		JWTTTLHours:   jwtTTLHours,
+		AppEnv:            getEnv("APP_ENV", "development"),
+		APIPort:           getEnv("API_PORT", "8080"),
+		DatabaseURL:       getEnv("DATABASE_URL", "postgres://snow:snow_dev_password@localhost:5432/snow_db?sslmode=disable"),
+		RedisAddr:         getEnv("REDIS_ADDR", "localhost:6379"),
+		RedisPassword:     getEnv("REDIS_PASSWORD", ""),
+		RedisDB:           redisDB,
+		JWTSecret:         getEnv("JWT_SECRET", "dev_insecure_jwt_secret_change_in_production"),
+		JWTTTLHours:       jwtTTLHours,
+		SubscriptionsCron: getEnv("SUBSCRIPTIONS_CRON", "0 8 * * *"),
 	}
 
 	if cfg.DatabaseURL == "" {
