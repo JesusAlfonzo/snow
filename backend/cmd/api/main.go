@@ -74,6 +74,8 @@ func main() {
 	accountService := services.NewAccountService(queries)
 	categoryService := services.NewCategoryService(queries)
 	transactionService := services.NewTransactionService(queries, txRunner)
+	debtService := services.NewDebtService(queries, txRunner)
+	subscriptionService := services.NewSubscriptionService(queries, txRunner)
 
 	healthHandler := handlers.NewHealthHandler(dbPool, redisClient, logger)
 	authHandler := handlers.NewAuthHandler(authService, logger)
@@ -81,6 +83,8 @@ func main() {
 	accountHandler := handlers.NewAccountHandler(accountService, logger)
 	categoryHandler := handlers.NewCategoryHandler(categoryService, logger)
 	transactionHandler := handlers.NewTransactionHandler(transactionService, logger)
+	debtHandler := handlers.NewDebtHandler(debtService, logger)
+	subscriptionHandler := handlers.NewSubscriptionHandler(subscriptionService, logger)
 
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
@@ -128,6 +132,24 @@ func main() {
 				t.Get("/{id}", transactionHandler.GetByID)
 				t.Patch("/{id}/status", transactionHandler.UpdateStatus)
 				t.Delete("/{id}", transactionHandler.Delete)
+			})
+
+			protected.Route("/debts", func(d chi.Router) {
+				d.Post("/", debtHandler.Create)
+				d.Get("/", debtHandler.List)
+				d.Get("/{id}", debtHandler.GetByID)
+				d.Put("/{id}", debtHandler.Update)
+				d.Delete("/{id}", debtHandler.Delete)
+				d.Post("/{id}/payments", debtHandler.RegisterPayment)
+				d.Get("/{id}/payments", debtHandler.ListPayments)
+			})
+
+			protected.Route("/subscriptions", func(s chi.Router) {
+				s.Post("/", subscriptionHandler.Create)
+				s.Get("/", subscriptionHandler.List)
+				s.Get("/{id}", subscriptionHandler.GetByID)
+				s.Put("/{id}", subscriptionHandler.Update)
+				s.Delete("/{id}", subscriptionHandler.Delete)
 			})
 		})
 	})
