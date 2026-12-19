@@ -67,17 +67,20 @@ func main() {
 	}
 
 	queries := sqlc.New(dbPool)
+	txRunner := services.NewPGXTxRunner(dbPool)
 
 	authService := services.NewAuthService(queries, tokenManager)
 	exchangeRateService := services.NewExchangeRateService(queries)
 	accountService := services.NewAccountService(queries)
 	categoryService := services.NewCategoryService(queries)
+	transactionService := services.NewTransactionService(queries, txRunner)
 
 	healthHandler := handlers.NewHealthHandler(dbPool, redisClient, logger)
 	authHandler := handlers.NewAuthHandler(authService, logger)
 	exchangeRateHandler := handlers.NewExchangeRateHandler(exchangeRateService, logger)
 	accountHandler := handlers.NewAccountHandler(accountService, logger)
 	categoryHandler := handlers.NewCategoryHandler(categoryService, logger)
+	transactionHandler := handlers.NewTransactionHandler(transactionService, logger)
 
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
@@ -117,6 +120,14 @@ func main() {
 				c.Get("/{id}", categoryHandler.GetByID)
 				c.Put("/{id}", categoryHandler.Update)
 				c.Delete("/{id}", categoryHandler.Delete)
+			})
+
+			protected.Route("/transactions", func(t chi.Router) {
+				t.Post("/", transactionHandler.Create)
+				t.Get("/", transactionHandler.List)
+				t.Get("/{id}", transactionHandler.GetByID)
+				t.Patch("/{id}/status", transactionHandler.UpdateStatus)
+				t.Delete("/{id}", transactionHandler.Delete)
 			})
 		})
 	})
