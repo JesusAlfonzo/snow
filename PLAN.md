@@ -137,11 +137,11 @@ Sistema web y bot de Telegram auto-alojable (Open Source) para la administració
 
 ### Fase 5: Frontend Next.js, SSE e Importador CSV
 
-- [ ] Pantallas de Login, Dashboard principal (patrimonio total en moneda refugio, saldos por cuenta y gráficos en `Recharts` de gastos hormiga y evolución).
-- [ ] Conexión SSE para reflejar en vivo nuevos movimientos registrados desde Telegram o actualizaciones de tasa.
-- [ ] Formulario de "Registro Rápido" optimizado para móvil (PWA).
-- [ ] Vistas de gestión de Deudas y Suscripciones.
-- [ ] Importador genérico de CSV/Excel con vista previa de filas, selección de formato de fecha (`DD/MM/YYYY`), mapeo de columnas y guardado en `csv_templates`.
+- [x] Pantallas de Login, Dashboard principal (patrimonio total en moneda refugio, saldos por cuenta y gráficos en `Recharts` de gastos hormiga y evolución).
+- [x] Conexión SSE para reflejar en vivo nuevos movimientos registrados desde Telegram o actualizaciones de tasa.
+- [x] Formulario de "Registro Rápido" optimizado para móvil (PWA).
+- [x] Vistas de gestión de Deudas y Suscripciones.
+- [x] Importador genérico de CSV/Excel con vista previa de filas, selección de formato de fecha (`DD/MM/YYYY`), mapeo de columnas y guardado en `csv_templates`.
 
 ---
 
