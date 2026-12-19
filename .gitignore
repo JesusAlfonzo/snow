@@ -1,0 +1,6 @@
+.env
+backend/bin/
+backend/*.exe
+backend/tmp/
+*.log
+.DS_Store
