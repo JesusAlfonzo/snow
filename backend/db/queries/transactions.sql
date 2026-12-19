@@ -77,6 +77,18 @@ RETURNING id, user_id, type, account_id, destination_account_id, category_id,
           exchange_rate_applied, refuge_amount, refuge_currency_code,
           status, origin, transaction_date, notes, created_at, updated_at;
 
+-- name: ExistsDuplicateCSVTransaction :one
+SELECT EXISTS (
+    SELECT 1
+    FROM transactions
+    WHERE user_id = $1
+      AND account_id = $2
+      AND amount = $3
+      AND type = $4
+      AND DATE(transaction_date AT TIME ZONE 'UTC') = DATE(sqlc.arg('transaction_date')::timestamptz AT TIME ZONE 'UTC')
+      AND notes = $5
+) AS exists;
+
 -- name: DeleteTransaction :execrows
 DELETE FROM transactions
 WHERE id = $1 AND user_id = $2;

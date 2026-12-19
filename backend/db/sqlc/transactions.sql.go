@@ -121,6 +121,42 @@ func (q *Queries) DeleteTransaction(ctx context.Context, arg DeleteTransactionPa
 	return result.RowsAffected(), nil
 }
 
+const existsDuplicateCSVTransaction = `-- name: ExistsDuplicateCSVTransaction :one
+SELECT EXISTS (
+    SELECT 1
+    FROM transactions
+    WHERE user_id = $1
+      AND account_id = $2
+      AND amount = $3
+      AND type = $4
+      AND DATE(transaction_date AT TIME ZONE 'UTC') = DATE($6::timestamptz AT TIME ZONE 'UTC')
+      AND notes = $5
+) AS exists
+`
+
+type ExistsDuplicateCSVTransactionParams struct {
+	UserID          uuid.UUID          `json:"user_id"`
+	AccountID       uuid.UUID          `json:"account_id"`
+	Amount          decimal.Decimal    `json:"amount"`
+	Type            string             `json:"type"`
+	Notes           string             `json:"notes"`
+	TransactionDate pgtype.Timestamptz `json:"transaction_date"`
+}
+
+func (q *Queries) ExistsDuplicateCSVTransaction(ctx context.Context, arg ExistsDuplicateCSVTransactionParams) (bool, error) {
+	row := q.db.QueryRow(ctx, existsDuplicateCSVTransaction,
+		arg.UserID,
+		arg.AccountID,
+		arg.Amount,
+		arg.Type,
+		arg.Notes,
+		arg.TransactionDate,
+	)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const getTransactionByID = `-- name: GetTransactionByID :one
 SELECT id, user_id, type, account_id, destination_account_id, category_id,
        amount, currency_code, destination_amount, destination_currency_code,
