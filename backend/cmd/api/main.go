@@ -15,8 +15,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
+	"snow/backend/db/sqlc"
+	"snow/backend/internal/auth"
 	"snow/backend/internal/config"
 	"snow/backend/internal/handlers"
+	"snow/backend/internal/services"
 )
 
 func main() {
@@ -57,6 +60,25 @@ func main() {
 		logger.Warn("redis not reachable on startup", "error", err)
 	}
 
+	tokenManager, err := auth.NewTokenManager(cfg.JWTSecret, time.Duration(cfg.JWTTTLHours)*time.Hour)
+	if err != nil {
+		logger.Error("failed to initialize token manager", "error", err)
+		os.Exit(1)
+	}
+
+	queries := sqlc.New(dbPool)
+
+	authService := services.NewAuthService(queries, tokenManager)
+	exchangeRateService := services.NewExchangeRateService(queries)
+	accountService := services.NewAccountService(queries)
+	categoryService := services.NewCategoryService(queries)
+
+	healthHandler := handlers.NewHealthHandler(dbPool, redisClient, logger)
+	authHandler := handlers.NewAuthHandler(authService, logger)
+	exchangeRateHandler := handlers.NewExchangeRateHandler(exchangeRateService, logger)
+	accountHandler := handlers.NewAccountHandler(accountService, logger)
+	categoryHandler := handlers.NewCategoryHandler(categoryService, logger)
+
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
 	router.Use(middleware.RealIP)
@@ -64,8 +86,40 @@ func main() {
 	router.Use(middleware.Recoverer)
 	router.Use(middleware.Timeout(30 * time.Second))
 
-	healthHandler := handlers.NewHealthHandler(dbPool, redisClient, logger)
 	router.Get("/health", healthHandler.ServeHTTP)
+
+	router.Route("/api/v1", func(r chi.Router) {
+		r.Post("/auth/register", authHandler.Register)
+		r.Post("/auth/login", authHandler.Login)
+
+		r.Group(func(protected chi.Router) {
+			protected.Use(auth.Middleware(tokenManager, logger))
+
+			protected.Get("/auth/me", authHandler.Me)
+
+			protected.Route("/exchange-rates", func(er chi.Router) {
+				er.Post("/", exchangeRateHandler.Create)
+				er.Get("/", exchangeRateHandler.List)
+				er.Get("/latest", exchangeRateHandler.GetLatest)
+			})
+
+			protected.Route("/accounts", func(a chi.Router) {
+				a.Post("/", accountHandler.Create)
+				a.Get("/", accountHandler.List)
+				a.Get("/{id}", accountHandler.GetByID)
+				a.Put("/{id}", accountHandler.Update)
+				a.Delete("/{id}", accountHandler.Delete)
+			})
+
+			protected.Route("/categories", func(c chi.Router) {
+				c.Post("/", categoryHandler.Create)
+				c.Get("/", categoryHandler.List)
+				c.Get("/{id}", categoryHandler.GetByID)
+				c.Put("/{id}", categoryHandler.Update)
+				c.Delete("/{id}", categoryHandler.Delete)
+			})
+		})
+	})
 
 	srv := &http.Server{
 		Addr:         ":" + cfg.APIPort,
