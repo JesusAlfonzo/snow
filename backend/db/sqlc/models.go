@@ -22,6 +22,51 @@ type Account struct {
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
+type Budget struct {
+	ID                uuid.UUID          `json:"id"`
+	UserID            uuid.UUID          `json:"user_id"`
+	CategoryID        uuid.UUID          `json:"category_id"`
+	CurrencyCode      string             `json:"currency_code"`
+	MonthlyLimit      decimal.Decimal    `json:"monthly_limit"`
+	AlertThresholdPct int16              `json:"alert_threshold_pct"`
+	IsActive          bool               `json:"is_active"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+}
+
+type Card struct {
+	ID            uuid.UUID          `json:"id"`
+	UserID        uuid.UUID          `json:"user_id"`
+	AccountID     uuid.UUID          `json:"account_id"`
+	Name          string             `json:"name"`
+	Brand         string             `json:"brand"`
+	Last4         string             `json:"last4"`
+	CardType      string             `json:"card_type"`
+	CurrencyCode  string             `json:"currency_code"`
+	CreditLimit   decimal.Decimal    `json:"credit_limit"`
+	CutoffDay     int16              `json:"cutoff_day"`
+	PaymentDueDay int16              `json:"payment_due_day"`
+	IsActive      bool               `json:"is_active"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+}
+
+type CardInstallment struct {
+	ID                uuid.UUID          `json:"id"`
+	UserID            uuid.UUID          `json:"user_id"`
+	CardID            uuid.UUID          `json:"card_id"`
+	TransactionID     uuid.NullUUID      `json:"transaction_id"`
+	Description       string             `json:"description"`
+	TotalAmount       decimal.Decimal    `json:"total_amount"`
+	InstallmentsTotal int16              `json:"installments_total"`
+	InstallmentsPaid  int16              `json:"installments_paid"`
+	InstallmentAmount decimal.Decimal    `json:"installment_amount"`
+	NextDueDate       pgtype.Date        `json:"next_due_date"`
+	Status            string             `json:"status"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Category struct {
 	ID           uuid.UUID          `json:"id"`
 	UserID       uuid.UUID          `json:"user_id"`

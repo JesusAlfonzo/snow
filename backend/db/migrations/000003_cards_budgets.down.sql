@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS budgets;
+DROP TABLE IF EXISTS card_installments;
+DROP TABLE IF EXISTS cards;
