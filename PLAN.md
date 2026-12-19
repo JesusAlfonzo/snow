@@ -130,10 +130,10 @@ Sistema web y bot de Telegram auto-alojable (Open Source) para la administració
 
 ### Fase 4: Bot de Telegram y Automatización de Tasas
 
-- [ ] Flujo de vinculación de cuenta web ↔ Telegram mediante código temporal en Redis.
-- [ ] Comandos locales del bot: registrar gasto/ingreso rápido, consultar saldos y actualizar tasa manual.
-- [ ] Notificaciones push desde `Asynq` a Telegram cuando se genera una suscripción `pendiente`, con botones `[✅ Confirmar]` y `[✏️ Editar monto]`.
-- [ ] Tareas programadas en `Asynq` para consultar automáticamente tasas de Binance P2P y BCV (con manejo de errores silencioso si falla el origen).
+- [x] Flujo de vinculación de cuenta web ↔ Telegram mediante código temporal en Redis.
+- [x] Comandos locales del bot: registrar gasto/ingreso rápido, consultar saldos y actualizar tasa manual.
+- [x] Notificaciones push desde `Asynq` a Telegram cuando se genera una suscripción `pendiente`, con botones `[✅ Confirmar]` y `[✏️ Editar monto]`.
+- [x] Tareas programadas en `Asynq` para consultar automáticamente tasas de Binance P2P y BCV (con manejo de errores silencioso si falla el origen).
 
 ### Fase 5: Frontend Next.js, SSE e Importador CSV
 
