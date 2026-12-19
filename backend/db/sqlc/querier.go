@@ -39,6 +39,8 @@ type Querier interface {
 	GetTransactionByID(ctx context.Context, arg GetTransactionByIDParams) (Transaction, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
+	GetUserByTelegramChatID(ctx context.Context, telegramChatID pgtype.Int8) (User, error)
+	LinkUserTelegramChatID(ctx context.Context, arg LinkUserTelegramChatIDParams) (User, error)
 	ListAccountsWithBalanceByUser(ctx context.Context, userID uuid.UUID) ([]ListAccountsWithBalanceByUserRow, error)
 	ListCategoriesByUser(ctx context.Context, arg ListCategoriesByUserParams) ([]Category, error)
 	ListCurrencies(ctx context.Context) ([]Currency, error)
@@ -49,11 +51,13 @@ type Querier interface {
 	ListSubscriptionsByUser(ctx context.Context, arg ListSubscriptionsByUserParams) ([]Subscription, error)
 	ListTransactions(ctx context.Context, arg ListTransactionsParams) ([]Transaction, error)
 	SumDebtPayments(ctx context.Context, debtID uuid.UUID) (decimal.Decimal, error)
+	UnlinkUserTelegramChatID(ctx context.Context, id uuid.UUID) (User, error)
 	UpdateAccount(ctx context.Context, arg UpdateAccountParams) (Account, error)
 	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (Category, error)
 	UpdateDebt(ctx context.Context, arg UpdateDebtParams) (Debt, error)
 	UpdateDebtStatus(ctx context.Context, arg UpdateDebtStatusParams) (Debt, error)
 	UpdateSubscription(ctx context.Context, arg UpdateSubscriptionParams) (Subscription, error)
+	UpdateTransactionAmountAndConfirm(ctx context.Context, arg UpdateTransactionAmountAndConfirmParams) (Transaction, error)
 	UpdateTransactionStatus(ctx context.Context, arg UpdateTransactionStatusParams) (Transaction, error)
 }
 

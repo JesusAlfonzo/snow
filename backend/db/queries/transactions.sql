@@ -63,6 +63,20 @@ RETURNING id, user_id, type, account_id, destination_account_id, category_id,
           exchange_rate_applied, refuge_amount, refuge_currency_code,
           status, origin, transaction_date, notes, created_at, updated_at;
 
+-- name: UpdateTransactionAmountAndConfirm :one
+UPDATE transactions
+SET
+    amount = $3,
+    exchange_rate_applied = $4,
+    refuge_amount = $5,
+    status = 'confirmado',
+    updated_at = NOW()
+WHERE id = $1 AND user_id = $2 AND status = 'pendiente'
+RETURNING id, user_id, type, account_id, destination_account_id, category_id,
+          amount, currency_code, destination_amount, destination_currency_code,
+          exchange_rate_applied, refuge_amount, refuge_currency_code,
+          status, origin, transaction_date, notes, created_at, updated_at;
+
 -- name: DeleteTransaction :execrows
 DELETE FROM transactions
 WHERE id = $1 AND user_id = $2;

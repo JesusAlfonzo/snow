@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createUser = `-- name: CreateUser :one
@@ -81,6 +82,79 @@ WHERE id = $1
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 	row := q.db.QueryRow(ctx, getUserByID, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Name,
+		&i.DefaultCurrency,
+		&i.TelegramChatID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getUserByTelegramChatID = `-- name: GetUserByTelegramChatID :one
+SELECT id, email, password_hash, name, default_currency, telegram_chat_id, created_at, updated_at
+FROM users
+WHERE telegram_chat_id = $1
+`
+
+func (q *Queries) GetUserByTelegramChatID(ctx context.Context, telegramChatID pgtype.Int8) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByTelegramChatID, telegramChatID)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Name,
+		&i.DefaultCurrency,
+		&i.TelegramChatID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const linkUserTelegramChatID = `-- name: LinkUserTelegramChatID :one
+UPDATE users
+SET telegram_chat_id = $2, updated_at = NOW()
+WHERE id = $1
+RETURNING id, email, password_hash, name, default_currency, telegram_chat_id, created_at, updated_at
+`
+
+type LinkUserTelegramChatIDParams struct {
+	ID             uuid.UUID   `json:"id"`
+	TelegramChatID pgtype.Int8 `json:"telegram_chat_id"`
+}
+
+func (q *Queries) LinkUserTelegramChatID(ctx context.Context, arg LinkUserTelegramChatIDParams) (User, error) {
+	row := q.db.QueryRow(ctx, linkUserTelegramChatID, arg.ID, arg.TelegramChatID)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.Name,
+		&i.DefaultCurrency,
+		&i.TelegramChatID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const unlinkUserTelegramChatID = `-- name: UnlinkUserTelegramChatID :one
+UPDATE users
+SET telegram_chat_id = NULL, updated_at = NOW()
+WHERE id = $1
+RETURNING id, email, password_hash, name, default_currency, telegram_chat_id, created_at, updated_at
+`
+
+func (q *Queries) UnlinkUserTelegramChatID(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, unlinkUserTelegramChatID, id)
 	var i User
 	err := row.Scan(
 		&i.ID,

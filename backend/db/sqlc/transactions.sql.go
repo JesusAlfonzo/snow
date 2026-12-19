@@ -245,6 +245,62 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 	return items, nil
 }
 
+const updateTransactionAmountAndConfirm = `-- name: UpdateTransactionAmountAndConfirm :one
+UPDATE transactions
+SET
+    amount = $3,
+    exchange_rate_applied = $4,
+    refuge_amount = $5,
+    status = 'confirmado',
+    updated_at = NOW()
+WHERE id = $1 AND user_id = $2 AND status = 'pendiente'
+RETURNING id, user_id, type, account_id, destination_account_id, category_id,
+          amount, currency_code, destination_amount, destination_currency_code,
+          exchange_rate_applied, refuge_amount, refuge_currency_code,
+          status, origin, transaction_date, notes, created_at, updated_at
+`
+
+type UpdateTransactionAmountAndConfirmParams struct {
+	ID                  uuid.UUID       `json:"id"`
+	UserID              uuid.UUID       `json:"user_id"`
+	Amount              decimal.Decimal `json:"amount"`
+	ExchangeRateApplied decimal.Decimal `json:"exchange_rate_applied"`
+	RefugeAmount        decimal.Decimal `json:"refuge_amount"`
+}
+
+func (q *Queries) UpdateTransactionAmountAndConfirm(ctx context.Context, arg UpdateTransactionAmountAndConfirmParams) (Transaction, error) {
+	row := q.db.QueryRow(ctx, updateTransactionAmountAndConfirm,
+		arg.ID,
+		arg.UserID,
+		arg.Amount,
+		arg.ExchangeRateApplied,
+		arg.RefugeAmount,
+	)
+	var i Transaction
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Type,
+		&i.AccountID,
+		&i.DestinationAccountID,
+		&i.CategoryID,
+		&i.Amount,
+		&i.CurrencyCode,
+		&i.DestinationAmount,
+		&i.DestinationCurrencyCode,
+		&i.ExchangeRateApplied,
+		&i.RefugeAmount,
+		&i.RefugeCurrencyCode,
+		&i.Status,
+		&i.Origin,
+		&i.TransactionDate,
+		&i.Notes,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const updateTransactionStatus = `-- name: UpdateTransactionStatus :one
 UPDATE transactions
 SET
