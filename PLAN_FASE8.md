@@ -40,45 +40,45 @@ Completar el núcleo financiero avanzado de **Snow** incorporando:
 
 ### Tarea 8.1: Migración, `sqlc` y Backend de Inversiones
 
-- [ ] Crear migración `000003_investments_pnl.up.sql` y `.down.sql` con `investments` y `investment_movements` (índices y claves foráneas).
-- [ ] Escribir queries SQL en `backend/db/queries/` y ejecutar `sqlc generate`.
-- [ ] Implementar CRUD de `investments` calculando dinámicamente con `shopspring/decimal`:
+- [x] Crear migración `000003_investments_pnl.up.sql` y `.down.sql` con `investments` y `investment_movements` (índices y claves foráneas).
+- [x] Escribir queries SQL en `backend/db/queries/` y ejecutar `sqlc generate`.
+- [x] Implementar CRUD de `investments` calculando dinámicamente con `shopspring/decimal`:
   - **Ganancia/Pérdida no realizada:** `current_value - cost_basis`.
   - **ROI (%):** `((current_value - cost_basis) / cost_basis) * 100` (protegido contra división por cero).
-- [ ] Implementar flujo transaccional ACID para registrar compra/aporte, venta/retiro, dividendo y actualización de valor de mercado (actualizando `quantity`, `cost_basis` y `current_value`).
-- [ ] Opcional: comando rápido en Telegram (`/inv <activo> <nuevo_valor>`) para actualizar el valor de un activo en segundos.
+- [x] Implementar flujo transaccional ACID para registrar compra/aporte, venta/retiro, dividendo y actualización de valor de mercado (actualizando `quantity`, `cost_basis` y `current_value`).
+- [x] Opcional: comando rápido en Telegram (`/inv <activo> <nuevo_valor>`) para actualizar el valor de un activo en segundos.
 
 ### Tarea 8.2: Backend de Reporte Real (P&L) y Brecha Cambiaria
 
-- [ ] Crear endpoint `GET /analytics/pnl?period=monthly|yearly&year=YYYY&month=MM` que devuelva (todo en moneda refugio usando `shopspring/decimal`):
+- [x] Crear endpoint `GET /analytics/pnl?period=monthly|yearly&year=YYYY&month=MM` que devuelva (todo en moneda refugio usando `shopspring/decimal`):
   - `operating_income`: Suma de ingresos confirmados.
   - `operating_expenses`: Suma de gastos confirmados (excluyendo transferencias).
   - `investment_result`: Dividendos + ganancias/pérdidas realizadas y variación de valoración del portafolio.
   - `fx_inflation_adjustment`: Suma neta de movimientos `ajuste_cambiario` y variación cambiaria sobre saldos en moneda local.
   - `net_result`: Resultado real consolidado.
-- [ ] Crear endpoint `GET /analytics/fx-gap?days=30` que devuelva:
+- [x] Crear endpoint `GET /analytics/fx-gap?days=30` que devuelva:
   - Tasa actual `BCV` vs. `Binance P2P`, brecha absoluta y brecha porcentual (`((P2P - BCV) / BCV) * 100`).
   - Serie histórica diaria comparando ambas fuentes.
   - Valoración estimada de los saldos en `VES` usando ambas tasas para visualizar la diferencia real de poder adquisitivo.
 
 ### Tarea 8.3: Frontend con `shadcn base UI` y `Recharts`
 
-- [ ] Agregar **Inversiones** y **Reportes** a la Sidebar de escritorio y al menú móvil (`Sheet`).
-- [ ] **Vista Inversiones:**
+- [x] Agregar **Inversiones** y **Reportes** a la Sidebar de escritorio y al menú móvil (`Sheet`).
+- [x] **Vista Inversiones:**
   - KPIs superiores: Capital Invertido, Valor Actual del Portafolio y Ganancia/Pérdida Total (`ROI %`).
   - Tabla/tarjetas de activos con tipo (`Badge`), `cost_basis`, `current_value`, rendimiento en color semántico (`emerald`/`rose`) y `tabular-nums`.
   - Modales para **Registrar Aporte/Compra**, **Registrar Retiro/Dividendo** y **Actualizar Valor Actual**.
-- [ ] **Vista Reportes (P&L y Brecha Cambiaria):**
+- [x] **Vista Reportes (P&L y Brecha Cambiaria):**
   - Selector de periodo (`Mensual` / `Anual`) y tarjetas desglosadas del P&L (`Operativo` vs. `Inversiones` vs. `Inflación/Cambio`).
   - Gráfico en `Recharts` comparando **Tasa Oficial (BCV)** vs. **Binance P2P** en los últimos 30 días + tarjeta de impacto real sobre saldos en `VES`.
-- [ ] Estados de carga con `Skeleton` y notificaciones con `sonner`.
+- [x] Estados de carga con `Skeleton` y notificaciones con `sonner`.
 
 ### Tarea 8.4: Tests Obligatorios
 
-- [ ] Tests de cálculo de `cost_basis`, ganancia/pérdida no realizada y `ROI (%)` con `shopspring/decimal` (incluyendo división por cero).
-- [ ] Tests ACID de aportes/retiros de inversión vinculados a cuentas bancarias.
-- [ ] Tests del reporte P&L verificando que las transferencias no se cuenten como gasto ni ingreso.
-- [ ] Tests del cálculo de brecha cambiaria (`BCV` vs. `Binance P2P`).
+- [x] Tests de cálculo de `cost_basis`, ganancia/pérdida no realizada y `ROI (%)` con `shopspring/decimal` (incluyendo división por cero).
+- [x] Tests ACID de aportes/retiros de inversión vinculados a cuentas bancarias.
+- [x] Tests del reporte P&L verificando que las transferencias no se cuenten como gasto ni ingreso.
+- [x] Tests del cálculo de brecha cambiaria (`BCV` vs. `Binance P2P`).
 
 ---
 
