@@ -132,6 +132,37 @@ type ExchangeRate struct {
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 }
 
+type Investment struct {
+	ID           uuid.UUID          `json:"id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	Name         string             `json:"name"`
+	AssetType    string             `json:"asset_type"`
+	Symbol       string             `json:"symbol"`
+	CurrencyCode string             `json:"currency_code"`
+	Quantity     decimal.Decimal    `json:"quantity"`
+	CostBasis    decimal.Decimal    `json:"cost_basis"`
+	CurrentValue decimal.Decimal    `json:"current_value"`
+	IsActive     bool               `json:"is_active"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
+type InvestmentMovement struct {
+	ID                  uuid.UUID          `json:"id"`
+	UserID              uuid.UUID          `json:"user_id"`
+	InvestmentID        uuid.UUID          `json:"investment_id"`
+	TransactionID       uuid.NullUUID      `json:"transaction_id"`
+	MovementType        string             `json:"movement_type"`
+	QuantityDelta       decimal.Decimal    `json:"quantity_delta"`
+	Amount              decimal.Decimal    `json:"amount"`
+	CurrencyCode        string             `json:"currency_code"`
+	ExchangeRateApplied decimal.Decimal    `json:"exchange_rate_applied"`
+	RefAmount           decimal.Decimal    `json:"ref_amount"`
+	MovementDate        pgtype.Timestamptz `json:"movement_date"`
+	Notes               string             `json:"notes"`
+	CreatedAt           pgtype.Timestamptz `json:"created_at"`
+}
+
 type Subscription struct {
 	ID             uuid.UUID          `json:"id"`
 	UserID         uuid.UUID          `json:"user_id"`
