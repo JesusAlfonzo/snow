@@ -10,6 +10,11 @@ INSERT INTO accounts (
 )
 RETURNING id, user_id, name, type, currency_code, initial_balance, is_active, created_at, updated_at;
 
+-- name: GetAccountByID :one
+SELECT id, user_id, name, type, currency_code, initial_balance, is_active, created_at, updated_at
+FROM accounts
+WHERE id = $1 AND user_id = $2;
+
 -- name: GetAccountWithBalance :one
 SELECT
     a.id,

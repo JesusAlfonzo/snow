@@ -75,6 +75,34 @@ func (q *Queries) DeleteAccount(ctx context.Context, arg DeleteAccountParams) (i
 	return result.RowsAffected(), nil
 }
 
+const getAccountByID = `-- name: GetAccountByID :one
+SELECT id, user_id, name, type, currency_code, initial_balance, is_active, created_at, updated_at
+FROM accounts
+WHERE id = $1 AND user_id = $2
+`
+
+type GetAccountByIDParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) GetAccountByID(ctx context.Context, arg GetAccountByIDParams) (Account, error) {
+	row := q.db.QueryRow(ctx, getAccountByID, arg.ID, arg.UserID)
+	var i Account
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Type,
+		&i.CurrencyCode,
+		&i.InitialBalance,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getAccountWithBalance = `-- name: GetAccountWithBalance :one
 SELECT
     a.id,
