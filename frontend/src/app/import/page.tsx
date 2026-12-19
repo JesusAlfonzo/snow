@@ -4,7 +4,23 @@ import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as XLSX from "xlsx";
 import { CheckCircle2, FileUp, Save, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import type { CSVImportRowInput, CSVTemplate } from "@/lib/types";
 
@@ -24,14 +40,13 @@ export default function ImportPage() {
     queryFn: api.listCSVTemplates,
   });
 
-  // Step 1 state
+  const [step, setStep] = useState<string>("step1");
   const [rawText, setRawText] = useState<string | null>(null);
   const [isExcel, setIsExcel] = useState(false);
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<string[][]>([]);
   const [fileName, setFileName] = useState("");
 
-  // Step 2 state
   const [delimiter, setDelimiter] = useState(",");
   const [dateFormat, setDateFormat] = useState("DD/MM/YYYY");
   const [accountId, setAccountId] = useState("");
@@ -40,24 +55,17 @@ export default function ImportPage() {
   const [descCol, setDescCol] = useState("");
   const [templateName, setTemplateName] = useState("");
 
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
   const importMutation = useMutation({
     mutationFn: api.importCSV,
     onSuccess: (res) => {
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       void queryClient.invalidateQueries({ queryKey: ["accounts"] });
       void queryClient.invalidateQueries({ queryKey: ["transactions"] });
-      setStatusMsg(
-        `Importación completada: ${res.imported} transacciones importadas, ${res.skipped_duplicates} duplicados omitidos.`
+      toast.success(
+        `Importación completada: ${res.imported} importadas, ${res.skipped_duplicates} duplicados omitidos.`
       );
-      setErrorMsg(null);
     },
-    onError: (err: Error) => {
-      setErrorMsg(err.message);
-      setStatusMsg(null);
-    },
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const saveTemplateMutation = useMutation({
@@ -65,20 +73,23 @@ export default function ImportPage() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["csv-templates"] });
       setTemplateName("");
-      setStatusMsg("Plantilla CSV guardada correctamente.");
-      setErrorMsg(null);
+      toast.success("Plantilla CSV guardada correctamente");
     },
-    onError: (err: Error) => setErrorMsg(err.message),
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const deleteTemplateMutation = useMutation({
     mutationFn: api.deleteCSVTemplate,
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["csv-templates"] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["csv-templates"] });
+      toast.success("Plantilla eliminada");
+    },
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const applyParsedMatrix = (matrix: string[][]) => {
     if (matrix.length < 2) {
-      setErrorMsg("El archivo debe contener al menos una fila de encabezados y una fila de datos.");
+      toast.error("El archivo debe contener al menos encabezados y una fila de datos.");
       return;
     }
     const hdrs = matrix[0];
@@ -87,16 +98,12 @@ export default function ImportPage() {
     setDateCol(hdrs[0] ?? "");
     setAmountCol(hdrs[1] ?? "");
     setDescCol(hdrs[2] ?? hdrs[0] ?? "");
-    setErrorMsg(null);
-    setStatusMsg(null);
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setFileName(file.name);
-    setErrorMsg(null);
-    setStatusMsg(null);
 
     if (file.name.toLowerCase().endsWith(".xlsx") || file.name.toLowerCase().endsWith(".xls")) {
       const buffer = await file.arrayBuffer();
@@ -115,6 +122,7 @@ export default function ImportPage() {
       setRawText(text);
       applyParsedMatrix(parseDelimitedText(text, delimiter));
     }
+    toast.info(`Archivo "${file.name}" cargado para vista previa`);
   };
 
   const handleDelimiterChange = (newDelim: string) => {
@@ -148,20 +156,19 @@ export default function ImportPage() {
         // Ignore non-JSON mapping
       }
     }
+    toast.success(`Plantilla "${tpl.name}" aplicada`);
   };
 
   const handleImport = () => {
-    setErrorMsg(null);
-    setStatusMsg(null);
     if (!accountId) {
-      setErrorMsg("Selecciona una cuenta destino para importar.");
+      toast.error("Selecciona una cuenta destino para importar.");
       return;
     }
     const dateIdx = headers.indexOf(dateCol);
     const amountIdx = headers.indexOf(amountCol);
     const descIdx = headers.indexOf(descCol);
     if (dateIdx < 0 || amountIdx < 0) {
-      setErrorMsg("Mapea al menos las columnas de Fecha y Monto.");
+      toast.error("Mapea al menos las columnas de Fecha y Monto.");
       return;
     }
 
@@ -186,249 +193,243 @@ export default function ImportPage() {
     <AppShell>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-white">Importador CSV / Excel</h1>
-          <p className="text-sm text-slate-400">
-            Paso 1: sube tu estado de cuenta y revisa las primeras 5 filas. Paso 2: mapea columnas e importa dentro de una transacción ACID.
+          <h1 className="text-2xl font-bold tracking-tight">Importador CSV / Excel</h1>
+          <p className="text-sm text-muted-foreground">
+            Sube tu estado de cuenta, verifica las primeras 5 filas, mapea columnas e importa de forma atómica (ACID).
           </p>
         </div>
 
-        {/* Saved Templates */}
         {templates.length > 0 && (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-2">
-              Plantillas guardadas (csv_templates)
-            </h2>
-            <div className="flex flex-wrap gap-2">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm">Plantillas guardadas (csv_templates)</CardTitle>
+              <CardDescription>Haz clic en una plantilla para cargar su mapeo.</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-2">
               {templates.map((tpl) => (
                 <div
                   key={tpl.id}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs"
+                  className="inline-flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-1.5 text-xs"
                 >
                   <button
                     type="button"
                     onClick={() => applyTemplate(tpl)}
-                    className="font-medium text-sky-400 hover:underline"
+                    className="font-medium text-primary hover:underline"
                   >
-                    {tpl.name} ({tpl.date_format})
+                    {tpl.name}
                   </button>
+                  <Badge variant="secondary">{tpl.date_format}</Badge>
                   <button
                     type="button"
                     onClick={() => deleteTemplateMutation.mutate(tpl.id)}
-                    className="text-slate-500 hover:text-rose-400"
+                    className="text-muted-foreground hover:text-rose-500"
                     title="Eliminar plantilla"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               ))}
-            </div>
-          </div>
+            </CardContent>
+          </Card>
         )}
 
-        {/* Step 1: File Upload */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h2 className="text-base font-semibold text-white">Paso 1 — Subir archivo CSV o Excel</h2>
-              <p className="text-xs text-slate-400">
-                Soporta .csv, .xlsx y .xls. Montos negativos se registran como gasto y positivos como ingreso.
-              </p>
-            </div>
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500">
-              <FileUp className="h-4 w-4" />
-              {fileName || "Seleccionar archivo"}
-              <input
-                type="file"
-                accept=".csv,.xlsx,.xls,text/csv"
-                onChange={(e) => void handleFileChange(e)}
-                className="hidden"
-              />
-            </label>
-          </div>
+        <Tabs value={step} onValueChange={(v) => setStep(String(v))}>
+          <TabsList className="grid w-full max-w-md grid-cols-2">
+            <TabsTrigger value="step1">1. Subir y Vista Previa</TabsTrigger>
+            <TabsTrigger value="step2" disabled={headers.length === 0}>
+              2. Mapeo e Importación
+            </TabsTrigger>
+          </TabsList>
 
-          {previewRows.length > 0 && (
-            <div className="overflow-x-auto rounded-xl border border-slate-800">
-              <table className="min-w-full text-left text-xs">
-                <thead className="bg-slate-950 text-slate-400">
-                  <tr>
-                    {headers.map((h, i) => (
-                      <th key={`${h}-${i}`} className="px-3 py-2 font-semibold">
-                        {h || `Col ${i + 1}`}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {previewRows.map((row, rIdx) => (
-                    <tr key={rIdx} className="bg-slate-900/40">
-                      {headers.map((_, cIdx) => (
-                        <td key={cIdx} className="px-3 py-2 text-slate-200 font-mono">
-                          {row[cIdx] ?? ""}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="bg-slate-950 px-3 py-1.5 text-[11px] text-slate-500">
-                Mostrando vista previa de {previewRows.length} de {rows.length} filas detectadas.
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Step 2: Column Mapping & Import */}
-        {headers.length > 0 && (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
-            <h2 className="text-base font-semibold text-white">Paso 2 — Configuración y mapeo de columnas</h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs text-slate-400 mb-1">Cuenta destino</label>
-                <select
-                  value={accountId}
-                  onChange={(e) => setAccountId(e.target.value)}
-                  className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white"
-                >
-                  <option value="">Seleccionar cuenta...</option>
-                  {accounts
-                    .filter((a) => a.is_active)
-                    .map((acc) => (
-                      <option key={acc.id} value={acc.id}>
-                        {acc.name} ({acc.currency_code})
-                      </option>
-                    ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs text-slate-400 mb-1">Formato de fecha</label>
-                <select
-                  value={dateFormat}
-                  onChange={(e) => setDateFormat(e.target.value)}
-                  className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white"
-                >
-                  <option value="DD/MM/YYYY">DD/MM/YYYY (por defecto)</option>
-                  <option value="YYYY-MM-DD">YYYY-MM-DD</option>
-                  <option value="MM/DD/YYYY">MM/DD/YYYY</option>
-                  <option value="DD-MM-YYYY">DD-MM-YYYY</option>
-                </select>
-              </div>
-
-              {!isExcel && (
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">Separador CSV</label>
-                  <select
-                    value={delimiter}
-                    onChange={(e) => handleDelimiterChange(e.target.value)}
-                    className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white"
-                  >
-                    <option value=",">Coma (,)</option>
-                    <option value=";">Punto y coma (;)</option>
-                  </select>
+          <TabsContent value="step1">
+            <Card>
+              <CardHeader>
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <CardTitle>Subir archivo CSV o Excel</CardTitle>
+                    <CardDescription>
+                      Soporta .csv, .xlsx y .xls. Montos negativos = gasto, positivos = ingreso.
+                    </CardDescription>
+                  </div>
+                  <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90">
+                    <FileUp className="h-4 w-4" />
+                    {fileName || "Seleccionar archivo"}
+                    <input
+                      type="file"
+                      accept=".csv,.xlsx,.xls,text/csv"
+                      onChange={(e) => void handleFileChange(e)}
+                      className="hidden"
+                    />
+                  </label>
                 </div>
-              )}
-            </div>
+              </CardHeader>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs text-slate-400 mb-1">Columna Fecha</label>
-                <select
-                  value={dateCol}
-                  onChange={(e) => setDateCol(e.target.value)}
-                  className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white"
-                >
-                  {headers.map((h) => (
-                    <option key={h} value={h}>
-                      {h}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs text-slate-400 mb-1">Columna Monto</label>
-                <select
-                  value={amountCol}
-                  onChange={(e) => setAmountCol(e.target.value)}
-                  className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white"
-                >
-                  {headers.map((h) => (
-                    <option key={h} value={h}>
-                      {h}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs text-slate-400 mb-1">Columna Descripción</label>
-                <select
-                  value={descCol}
-                  onChange={(e) => setDescCol(e.target.value)}
-                  className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white"
-                >
-                  {headers.map((h) => (
-                    <option key={h} value={h}>
-                      {h}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+              <CardContent className="space-y-4">
+                {previewRows.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
+                    Selecciona un archivo para previsualizar las primeras 5 filas.
+                  </div>
+                ) : (
+                  <>
+                    <div className="rounded-xl border border-border overflow-hidden">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            {headers.map((h, i) => (
+                              <TableHead key={`${h}-${i}`}>{h || `Col ${i + 1}`}</TableHead>
+                            ))}
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {previewRows.map((row, rIdx) => (
+                            <TableRow key={rIdx}>
+                              {headers.map((_, cIdx) => (
+                                <TableCell key={cIdx} className="font-mono text-xs tabular-nums">
+                                  {row[cIdx] ?? ""}
+                                </TableCell>
+                              ))}
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs text-muted-foreground">
+                        Vista previa de {previewRows.length} de {rows.length} filas detectadas.
+                      </p>
+                      <Button onClick={() => setStep("step2")}>
+                        Continuar al paso 2
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
 
-            {/* Save as Template */}
-            <div className="flex flex-wrap items-center gap-2 border-t border-slate-800 pt-4">
-              <input
-                type="text"
-                placeholder="Nombre para guardar como plantilla (ej. Banesco CSV)"
-                value={templateName}
-                onChange={(e) => setTemplateName(e.target.value)}
-                className="flex-1 min-w-[220px] rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white"
-              />
-              <button
-                type="button"
-                disabled={!templateName.trim() || saveTemplateMutation.isPending}
-                onClick={() =>
-                  saveTemplateMutation.mutate({
-                    name: templateName.trim(),
-                    default_account_id: accountId || null,
-                    date_format: dateFormat,
-                    delimiter,
-                    column_mapping: {
-                      date: dateCol,
-                      amount: amountCol,
-                      description: descCol,
-                    },
-                  })
-                }
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
-              >
-                <Save className="h-4 w-4" />
-                Guardar plantilla
-              </button>
+          <TabsContent value="step2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Configuración y Mapeo de Columnas</CardTitle>
+                <CardDescription>
+                  Asigna la cuenta, el formato de fecha y las columnas correspondientes.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="space-y-1.5">
+                    <Label>Cuenta destino</Label>
+                    <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+                      <option value="">Seleccionar cuenta...</option>
+                      {accounts
+                        .filter((a) => a.is_active)
+                        .map((acc) => (
+                          <option key={acc.id} value={acc.id}>
+                            {acc.name} ({acc.currency_code})
+                          </option>
+                        ))}
+                    </Select>
+                  </div>
 
-              <button
-                type="button"
-                disabled={importMutation.isPending}
-                onClick={handleImport}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                {importMutation.isPending ? "Importando..." : `Importar ${rows.length} filas`}
-              </button>
-            </div>
-          </div>
-        )}
+                  <div className="space-y-1.5">
+                    <Label>Formato de fecha</Label>
+                    <Select value={dateFormat} onChange={(e) => setDateFormat(e.target.value)}>
+                      <option value="DD/MM/YYYY">DD/MM/YYYY (por defecto)</option>
+                      <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+                      <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+                      <option value="DD-MM-YYYY">DD-MM-YYYY</option>
+                    </Select>
+                  </div>
 
-        {statusMsg && (
-          <p className="rounded-xl border border-emerald-800 bg-emerald-950/50 p-4 text-sm text-emerald-300">
-            {statusMsg}
-          </p>
-        )}
-        {errorMsg && (
-          <p className="rounded-xl border border-rose-800 bg-rose-950/50 p-4 text-sm text-rose-300">
-            {errorMsg}
-          </p>
-        )}
+                  {!isExcel && (
+                    <div className="space-y-1.5">
+                      <Label>Separador CSV</Label>
+                      <Select
+                        value={delimiter}
+                        onChange={(e) => handleDelimiterChange(e.target.value)}
+                      >
+                        <option value=",">Coma (,)</option>
+                        <option value=";">Punto y coma (;)</option>
+                      </Select>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="space-y-1.5">
+                    <Label>Columna Fecha</Label>
+                    <Select value={dateCol} onChange={(e) => setDateCol(e.target.value)}>
+                      {headers.map((h) => (
+                        <option key={h} value={h}>
+                          {h}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Columna Monto</Label>
+                    <Select value={amountCol} onChange={(e) => setAmountCol(e.target.value)}>
+                      {headers.map((h) => (
+                        <option key={h} value={h}>
+                          {h}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Columna Descripción</Label>
+                    <Select value={descCol} onChange={(e) => setDescCol(e.target.value)}>
+                      {headers.map((h) => (
+                        <option key={h} value={h}>
+                          {h}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+                  <Input
+                    placeholder="Nombre para guardar como plantilla (ej. Banesco CSV)"
+                    value={templateName}
+                    onChange={(e) => setTemplateName(e.target.value)}
+                    className="flex-1 min-w-[220px]"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!templateName.trim() || saveTemplateMutation.isPending}
+                    onClick={() =>
+                      saveTemplateMutation.mutate({
+                        name: templateName.trim(),
+                        default_account_id: accountId || null,
+                        date_format: dateFormat,
+                        delimiter,
+                        column_mapping: {
+                          date: dateCol,
+                          amount: amountCol,
+                          description: descCol,
+                        },
+                      })
+                    }
+                  >
+                    <Save className="h-4 w-4" />
+                    Guardar plantilla
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="success"
+                    disabled={importMutation.isPending}
+                    onClick={handleImport}
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    {importMutation.isPending ? "Importando..." : `Importar ${rows.length} filas`}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
     </AppShell>
   );

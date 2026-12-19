@@ -2,15 +2,27 @@
 
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { X } from "lucide-react";
+import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 
 interface QuickRegisterModalProps {
   open: boolean;
-  onClose: () => void;
+  onOpenChange: (open: boolean) => void;
 }
 
-export function QuickRegisterModal({ open, onClose }: QuickRegisterModalProps) {
+export function QuickRegisterModal({ open, onOpenChange }: QuickRegisterModalProps) {
   const queryClient = useQueryClient();
   const [type, setType] = useState<"gasto" | "ingreso" | "transferencia">("gasto");
   const [accountId, setAccountId] = useState("");
@@ -19,7 +31,6 @@ export function QuickRegisterModal({ open, onClose }: QuickRegisterModalProps) {
   const [amount, setAmount] = useState("");
   const [rate, setRate] = useState("");
   const [notes, setNotes] = useState("");
-  const [error, setError] = useState<string | null>(null);
 
   const { data: accounts = [] } = useQuery({
     queryKey: ["accounts"],
@@ -41,26 +52,22 @@ export function QuickRegisterModal({ open, onClose }: QuickRegisterModalProps) {
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       void queryClient.invalidateQueries({ queryKey: ["accounts"] });
       void queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      toast.success("Movimiento registrado correctamente");
       setAmount("");
       setRate("");
       setNotes("");
-      setError(null);
-      onClose();
+      onOpenChange(false);
     },
     onError: (err: Error) => {
-      setError(err.message);
+      toast.error(err.message);
     },
   });
 
-  if (!open) return null;
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-
     const normalizedAmount = amount.trim().replace(",", ".");
     if (!accountId || !normalizedAmount) {
-      setError("Selecciona una cuenta e ingresa el monto.");
+      toast.error("Selecciona una cuenta e ingresa el monto.");
       return;
     }
 
@@ -76,19 +83,14 @@ export function QuickRegisterModal({ open, onClose }: QuickRegisterModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4">
-      <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-slate-900 border border-slate-800 p-5 shadow-2xl">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-white">Registro Rápido</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
-            aria-label="Cerrar"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Registro Rápido</DialogTitle>
+          <DialogDescription>
+            Registra un movimiento confirmado en segundos con precisión decimal exacta.
+          </DialogDescription>
+        </DialogHeader>
 
         <div className="grid grid-cols-3 gap-2 mb-4">
           {(["gasto", "ingreso", "transferencia"] as const).map((t) => (
@@ -99,43 +101,45 @@ export function QuickRegisterModal({ open, onClose }: QuickRegisterModalProps) {
                 setType(t);
                 setCategoryId("");
               }}
-              className={`rounded-lg py-2 text-sm font-medium capitalize transition ${
+              className={cn(
+                "rounded-lg py-2 text-xs font-semibold capitalize transition-colors",
                 type === t
                   ? t === "gasto"
                     ? "bg-rose-600 text-white"
                     : t === "ingreso"
                     ? "bg-emerald-600 text-white"
                     : "bg-sky-600 text-white"
-                  : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-              }`}
+                  : "bg-secondary text-muted-foreground hover:text-foreground"
+              )}
             >
               {t}
             </button>
           ))}
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div>
-            <label className="block text-xs text-slate-400 mb-1">Monto (exacto)</label>
-            <input
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="space-y-1.5">
+            <Label htmlFor="qr-amount">Monto exacto</Label>
+            <Input
+              id="qr-amount"
               type="text"
               inputMode="decimal"
               placeholder="Ej. 12.50"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2.5 text-lg font-mono text-white focus:border-sky-500 focus:outline-none"
+              className="h-11 text-lg font-mono tabular-nums"
               required
             />
           </div>
 
-          <div>
-            <label className="block text-xs text-slate-400 mb-1">
+          <div className="space-y-1.5">
+            <Label htmlFor="qr-account">
               {type === "transferencia" ? "Cuenta origen" : "Cuenta"}
-            </label>
-            <select
+            </Label>
+            <Select
+              id="qr-account"
               value={accountId}
               onChange={(e) => setAccountId(e.target.value)}
-              className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
               required
             >
               <option value="">Seleccionar cuenta...</option>
@@ -146,16 +150,16 @@ export function QuickRegisterModal({ open, onClose }: QuickRegisterModalProps) {
                     {acc.name} ({acc.currency_code})
                   </option>
                 ))}
-            </select>
+            </Select>
           </div>
 
           {type === "transferencia" ? (
-            <div>
-              <label className="block text-xs text-slate-400 mb-1">Cuenta destino</label>
-              <select
+            <div className="space-y-1.5">
+              <Label htmlFor="qr-dest">Cuenta destino</Label>
+              <Select
+                id="qr-dest"
                 value={destAccountId}
                 onChange={(e) => setDestAccountId(e.target.value)}
-                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
                 required
               >
                 <option value="">Seleccionar destino...</option>
@@ -166,15 +170,15 @@ export function QuickRegisterModal({ open, onClose }: QuickRegisterModalProps) {
                       {acc.name} ({acc.currency_code})
                     </option>
                   ))}
-              </select>
+              </Select>
             </div>
           ) : (
-            <div>
-              <label className="block text-xs text-slate-400 mb-1">Categoría</label>
-              <select
+            <div className="space-y-1.5">
+              <Label htmlFor="qr-cat">Categoría</Label>
+              <Select
+                id="qr-cat"
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
-                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
               >
                 <option value="">Sin categoría</option>
                 {filteredCategories.map((cat) => (
@@ -182,49 +186,40 @@ export function QuickRegisterModal({ open, onClose }: QuickRegisterModalProps) {
                     {cat.name} {cat.is_ant_expense ? "(Hormiga)" : ""}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-xs text-slate-400 mb-1">Tasa manual (opcional)</label>
-              <input
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="qr-rate">Tasa manual (opcional)</Label>
+              <Input
+                id="qr-rate"
                 type="text"
                 inputMode="decimal"
                 placeholder="Auto"
                 value={rate}
                 onChange={(e) => setRate(e.target.value)}
-                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm font-mono text-white focus:border-sky-500 focus:outline-none"
+                className="font-mono tabular-nums"
               />
             </div>
-            <div>
-              <label className="block text-xs text-slate-400 mb-1">Nota</label>
-              <input
+            <div className="space-y-1.5">
+              <Label htmlFor="qr-notes">Nota</Label>
+              <Input
+                id="qr-notes"
                 type="text"
                 placeholder="Detalle breve"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
               />
             </div>
           </div>
 
-          {error && (
-            <p className="rounded-lg bg-rose-950/60 border border-rose-800 px-3 py-2 text-xs text-rose-300">
-              {error}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={mutation.isPending}
-            className="w-full rounded-xl bg-sky-600 py-2.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
-          >
+          <Button type="submit" disabled={mutation.isPending} className="w-full" size="lg">
             {mutation.isPending ? "Guardando..." : "Guardar movimiento"}
-          </button>
+          </Button>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
