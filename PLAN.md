@@ -112,9 +112,9 @@ Sistema web y bot de Telegram auto-alojable (Open Source) para la administració
 
 ### Fase 1: Autenticación, Tasas de Cambio y Cuentas
 
-- [ ] Implementar registro, login y middleware de autenticación local.
-- [ ] CRUD de `exchange_rates` (registro manual y consulta de última tasa por fuente/par).
-- [ ] CRUD de `accounts` y `categories` (incluyendo cálculo de saldo actual basado en saldo inicial + transacciones confirmadas).
+- [x] Implementar registro, login y middleware de autenticación local.
+- [x] CRUD de `exchange_rates` (registro manual y consulta de última tasa por fuente/par).
+- [x] CRUD de `accounts` y `categories` (incluyendo cálculo de saldo actual basado en saldo inicial + transacciones confirmadas).
 
 ### Fase 2: Motor de Transacciones (Core Financiero)
 
