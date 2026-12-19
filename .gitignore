@@ -1,9 +1,12 @@
 .env
+.env*.local
+backups/
 backend/bin/
 backend/*.exe
 backend/tmp/
 frontend/node_modules/
 frontend/.next/
 frontend/out/
+frontend/tsconfig.tsbuildinfo
 *.log
 .DS_Store
