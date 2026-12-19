@@ -20,6 +20,7 @@ import (
 	"snow/backend/internal/config"
 	"snow/backend/internal/handlers"
 	"snow/backend/internal/services"
+	"snow/backend/internal/telegram"
 )
 
 func main() {
@@ -85,6 +86,8 @@ func main() {
 	transactionHandler := handlers.NewTransactionHandler(transactionService, logger)
 	debtHandler := handlers.NewDebtHandler(debtService, logger)
 	subscriptionHandler := handlers.NewSubscriptionHandler(subscriptionService, logger)
+	telegramStore := telegram.NewRedisStateStore(redisClient)
+	telegramHandler := handlers.NewTelegramHandler(telegramStore, logger)
 
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
@@ -151,6 +154,8 @@ func main() {
 				s.Put("/{id}", subscriptionHandler.Update)
 				s.Delete("/{id}", subscriptionHandler.Delete)
 			})
+
+			protected.Post("/telegram/link-code", telegramHandler.CreateLinkCode)
 		})
 	})
 
