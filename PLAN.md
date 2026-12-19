@@ -124,9 +124,9 @@ Sistema web y bot de Telegram auto-alojable (Open Source) para la administració
 
 ### Fase 3: Deudas Multimoneda y Suscripciones (`Asynq`)
 
-- [ ] CRUD de `debts` y flujo de abonos (`debt_payments`) soportando pagos en moneda distinta a la deuda original.
-- [ ] CRUD de `subscriptions`.
-- [ ] Configurar worker de `Asynq`: tarea programada diaria que detecta suscripciones vencidas y crea filas en `transactions` con estado `pendiente`.
+- [x] CRUD de `debts` y flujo de abonos (`debt_payments`) soportando pagos en moneda distinta a la deuda original.
+- [x] CRUD de `subscriptions`.
+- [x] Configurar worker de `Asynq`: tarea programada diaria que detecta suscripciones vencidas y crea filas en `transactions` con estado `pendiente`.
 
 ### Fase 4: Bot de Telegram y Automatización de Tasas
 
