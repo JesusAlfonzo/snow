@@ -8,33 +8,52 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/shopspring/decimal"
 )
 
 type Querier interface {
+	AdvanceSubscriptionNextRun(ctx context.Context, arg AdvanceSubscriptionNextRunParams) (Subscription, error)
 	CreateAccount(ctx context.Context, arg CreateAccountParams) (Account, error)
 	CreateCategory(ctx context.Context, arg CreateCategoryParams) (Category, error)
+	CreateDebt(ctx context.Context, arg CreateDebtParams) (Debt, error)
+	CreateDebtPayment(ctx context.Context, arg CreateDebtPaymentParams) (DebtPayment, error)
 	CreateExchangeRate(ctx context.Context, arg CreateExchangeRateParams) (ExchangeRate, error)
+	CreateSubscription(ctx context.Context, arg CreateSubscriptionParams) (Subscription, error)
 	CreateTransaction(ctx context.Context, arg CreateTransactionParams) (Transaction, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	DeleteAccount(ctx context.Context, arg DeleteAccountParams) (int64, error)
 	DeleteCategory(ctx context.Context, arg DeleteCategoryParams) (int64, error)
+	DeleteDebt(ctx context.Context, arg DeleteDebtParams) (int64, error)
+	DeleteSubscription(ctx context.Context, arg DeleteSubscriptionParams) (int64, error)
 	DeleteTransaction(ctx context.Context, arg DeleteTransactionParams) (int64, error)
 	GetAccountByID(ctx context.Context, arg GetAccountByIDParams) (Account, error)
 	GetAccountWithBalance(ctx context.Context, arg GetAccountWithBalanceParams) (GetAccountWithBalanceRow, error)
 	GetCategoryByID(ctx context.Context, arg GetCategoryByIDParams) (Category, error)
 	GetCurrency(ctx context.Context, code string) (Currency, error)
+	GetDebtByID(ctx context.Context, arg GetDebtByIDParams) (Debt, error)
+	GetDebtWithSummary(ctx context.Context, arg GetDebtWithSummaryParams) (GetDebtWithSummaryRow, error)
 	GetLatestExchangeRateByPair(ctx context.Context, arg GetLatestExchangeRateByPairParams) (ExchangeRate, error)
 	GetLatestExchangeRateByPairAndSource(ctx context.Context, arg GetLatestExchangeRateByPairAndSourceParams) (ExchangeRate, error)
+	GetSubscriptionByID(ctx context.Context, arg GetSubscriptionByIDParams) (Subscription, error)
 	GetTransactionByID(ctx context.Context, arg GetTransactionByIDParams) (Transaction, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
 	ListAccountsWithBalanceByUser(ctx context.Context, userID uuid.UUID) ([]ListAccountsWithBalanceByUserRow, error)
 	ListCategoriesByUser(ctx context.Context, arg ListCategoriesByUserParams) ([]Category, error)
 	ListCurrencies(ctx context.Context) ([]Currency, error)
+	ListDebtPaymentsByDebt(ctx context.Context, arg ListDebtPaymentsByDebtParams) ([]DebtPayment, error)
+	ListDebtsWithSummaryByUser(ctx context.Context, arg ListDebtsWithSummaryByUserParams) ([]ListDebtsWithSummaryByUserRow, error)
+	ListDueSubscriptions(ctx context.Context, nextRunAt pgtype.Date) ([]Subscription, error)
 	ListExchangeRates(ctx context.Context, arg ListExchangeRatesParams) ([]ExchangeRate, error)
+	ListSubscriptionsByUser(ctx context.Context, arg ListSubscriptionsByUserParams) ([]Subscription, error)
 	ListTransactions(ctx context.Context, arg ListTransactionsParams) ([]Transaction, error)
+	SumDebtPayments(ctx context.Context, debtID uuid.UUID) (decimal.Decimal, error)
 	UpdateAccount(ctx context.Context, arg UpdateAccountParams) (Account, error)
 	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (Category, error)
+	UpdateDebt(ctx context.Context, arg UpdateDebtParams) (Debt, error)
+	UpdateDebtStatus(ctx context.Context, arg UpdateDebtStatusParams) (Debt, error)
+	UpdateSubscription(ctx context.Context, arg UpdateSubscriptionParams) (Subscription, error)
 	UpdateTransactionStatus(ctx context.Context, arg UpdateTransactionStatusParams) (Transaction, error)
 }
 
