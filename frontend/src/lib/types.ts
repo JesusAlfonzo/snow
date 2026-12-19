@@ -231,3 +231,62 @@ export interface AntExpensesReport {
   annualized_projection: string;
   top_categories: AntCategoryBreakdown[];
 }
+
+export interface InvestmentView {
+  id: string;
+  user_id: string;
+  name: string;
+  asset_type: "cripto" | "accion" | "etf" | "negocio" | "otro";
+  symbol: string;
+  currency_code: string;
+  quantity: string;
+  cost_basis: string;
+  current_value: string;
+  unrealized_pnl: string;
+  roi_pct: string;
+  is_active: boolean;
+}
+
+export interface PortfolioSummary {
+  currency_code: string;
+  total_cost_basis: string;
+  total_value: string;
+  total_pnl: string;
+  total_roi_pct: string;
+  items: InvestmentView[];
+}
+
+export interface PnLReport {
+  period: "monthly" | "yearly";
+  year: number;
+  month?: number;
+  currency_code: string;
+  operating_income: string;
+  operating_expenses: string;
+  operating_result: string;
+  investment_result: string;
+  fx_inflation_adjustment: string;
+  net_result: string;
+}
+
+export interface FXGapPoint {
+  date: string;
+  bcv: string;
+  p2p: string;
+  gap_pct: string;
+}
+
+export interface FXGapReport {
+  days: number;
+  bcv_rate: string;
+  p2p_rate: string;
+  has_bcv: boolean;
+  has_p2p: boolean;
+  absolute_gap: string;
+  percentage_gap: string;
+  total_ves_balance: string;
+  ves_valued_at_bcv: string;
+  ves_valued_at_p2p: string;
+  purchasing_power_diff: string;
+  series: FXGapPoint[];
+}

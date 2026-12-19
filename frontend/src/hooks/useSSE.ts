@@ -49,6 +49,9 @@ export function useSSE(token: string | null): { connected: boolean } {
       void queryClient.invalidateQueries({ queryKey: ["installments"] });
       void queryClient.invalidateQueries({ queryKey: ["budgets"] });
       void queryClient.invalidateQueries({ queryKey: ["ant-expenses"] });
+      void queryClient.invalidateQueries({ queryKey: ["investments"] });
+      void queryClient.invalidateQueries({ queryKey: ["pnl"] });
+      void queryClient.invalidateQueries({ queryKey: ["fx-gap"] });
     });
 
     es.onerror = () => {

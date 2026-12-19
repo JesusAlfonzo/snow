@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
   ArrowLeftRight,
+  BarChart3,
   CreditCard,
   FileSpreadsheet,
   HandCoins,
@@ -20,6 +21,7 @@ import {
   Settings,
   Snowflake,
   Sun,
+  TrendingUp,
   WalletCards,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -39,6 +41,8 @@ const ALL_NAV_ITEMS = [
   { href: "/debts", label: "Deudas", shortLabel: "Deudas", icon: HandCoins },
   { href: "/cards", label: "Tarjetas", shortLabel: "Tarjetas", icon: WalletCards },
   { href: "/budgets", label: "Presupuestos", shortLabel: "Presup.", icon: PieChart },
+  { href: "/investments", label: "Inversiones", shortLabel: "Invertir", icon: TrendingUp },
+  { href: "/reports", label: "Reportes (P&L)", shortLabel: "Reportes", icon: BarChart3 },
   { href: "/subscriptions", label: "Suscripciones", shortLabel: "Suscrip.", icon: Repeat },
   { href: "/import", label: "Importar CSV", shortLabel: "CSV", icon: FileSpreadsheet },
   { href: "/settings", label: "Ajustes / Telegram", shortLabel: "Ajustes", icon: Settings },

@@ -12,6 +12,10 @@ import type {
   DashboardSummary,
   Debt,
   ExchangeRate,
+  FXGapReport,
+  InvestmentView,
+  PnLReport,
+  PortfolioSummary,
   Subscription,
   TelegramLinkCodeResponse,
   Transaction,
@@ -218,4 +222,41 @@ export const api = {
     request<AntExpensesReport>(
       `/analytics/ant-expenses?month=${encodeURIComponent(month)}&threshold=${encodeURIComponent(threshold)}`
     ),
+
+  // Investments
+  listInvestments: () => request<PortfolioSummary>("/investments"),
+  createInvestment: (body: {
+    name: string;
+    asset_type: "cripto" | "accion" | "etf" | "negocio" | "otro";
+    symbol: string;
+    currency_code: string;
+    quantity: string;
+    cost_basis: string;
+    current_value: string;
+  }) => request<InvestmentView>("/investments", { method: "POST", body: JSON.stringify(body) }),
+  deleteInvestment: (id: string) => request<void>(`/investments/${id}`, { method: "DELETE" }),
+  recordInvestmentMovement: (
+    investmentID: string,
+    body: {
+      account_id?: string | null;
+      movement_type: "compra" | "venta" | "dividendo" | "actualizacion_valor";
+      quantity_delta: string;
+      amount: string;
+      currency_code?: string;
+      exchange_rate_applied?: string | null;
+      notes?: string;
+    }
+  ) =>
+    request<unknown>(`/investments/${investmentID}/movements`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  // Analytics P&L & FX Gap
+  getPnL: (period: "monthly" | "yearly", year: number, month?: number) => {
+    const params = new URLSearchParams({ period, year: String(year) });
+    if (period === "monthly" && month) params.set("month", String(month));
+    return request<PnLReport>(`/analytics/pnl?${params.toString()}`);
+  },
+  getFXGap: (days = 30) => request<FXGapReport>(`/analytics/fx-gap?days=${days}`),
 };
