@@ -157,3 +157,77 @@ export interface TelegramLinkCodeResponse {
   expires_in_seconds: number;
   command: string;
 }
+
+export interface CardSummary {
+  id: string;
+  user_id: string;
+  account_id: string;
+  name: string;
+  brand: string;
+  last4: string;
+  card_type: "credito" | "debito" | "prepago_virtual";
+  currency_code: string;
+  credit_limit: string;
+  used_amount: string;
+  available_credit: string;
+  usage_pct: string;
+  cutoff_day: number;
+  payment_due_day: number;
+  next_cutoff_date: string;
+  next_payment_due_date: string;
+  days_until_due: number;
+  is_active: boolean;
+}
+
+export interface CardInstallment {
+  id: string;
+  user_id: string;
+  card_id: string;
+  transaction_id: string | null;
+  description: string;
+  total_amount: string;
+  installments_total: number;
+  installments_paid: number;
+  installment_amount: string;
+  next_due_date: string;
+  status: "activa" | "pagada";
+}
+
+export interface BudgetSummaryItem {
+  id: string;
+  category_id: string;
+  category_name: string;
+  currency_code: string;
+  monthly_limit: string;
+  spent_amount: string;
+  remaining_amount: string;
+  consumed_pct: string;
+  alert_threshold_pct: number;
+  status: "ok" | "alerta" | "excedido";
+  is_active: boolean;
+}
+
+export interface BudgetSummaryResponse {
+  month: string;
+  currency_code: string;
+  total_limit: string;
+  total_spent: string;
+  items: BudgetSummaryItem[];
+}
+
+export interface AntCategoryBreakdown {
+  category_id: string;
+  category_name: string;
+  count: number;
+  total_refuge: string;
+}
+
+export interface AntExpensesReport {
+  month: string;
+  currency_code: string;
+  threshold: string;
+  total_ant_expenses: string;
+  count: number;
+  annualized_projection: string;
+  top_categories: AntCategoryBreakdown[];
+}

@@ -1,6 +1,10 @@
 import type {
   Account,
+  AntExpensesReport,
   AuthResponse,
+  BudgetSummaryResponse,
+  CardInstallment,
+  CardSummary,
   Category,
   CSVImportResult,
   CSVImportRowInput,
@@ -166,4 +170,52 @@ export const api = {
 
   // Telegram
   createTelegramLinkCode: () => request<TelegramLinkCodeResponse>("/telegram/link-code", { method: "POST" }),
+
+  // Cards & Installments
+  listCards: () => request<CardSummary[]>("/cards"),
+  createCard: (body: {
+    account_id: string;
+    name: string;
+    brand: string;
+    last4: string;
+    card_type: "credito" | "debito" | "prepago_virtual";
+    currency_code: string;
+    credit_limit: string;
+    cutoff_day: number;
+    payment_due_day: number;
+  }) => request<CardSummary>("/cards", { method: "POST", body: JSON.stringify(body) }),
+  deleteCard: (id: string) => request<void>(`/cards/${id}`, { method: "DELETE" }),
+  payCard: (
+    cardID: string,
+    body: {
+      from_account_id: string;
+      amount: string;
+      exchange_rate_applied?: string | null;
+      notes?: string;
+    }
+  ) => request<Transaction>(`/cards/${cardID}/pay`, { method: "POST", body: JSON.stringify(body) }),
+  listInstallments: () => request<CardInstallment[]>("/cards/installments"),
+  createInstallment: (body: {
+    card_id: string;
+    description: string;
+    total_amount: string;
+    installments_total: number;
+    next_due_date: string;
+    create_expense_tx: boolean;
+  }) => request<CardInstallment>("/cards/installments", { method: "POST", body: JSON.stringify(body) }),
+  deleteInstallment: (id: string) => request<void>(`/cards/installments/${id}`, { method: "DELETE" }),
+
+  // Budgets & Ant-Expenses Analytics
+  getBudgetSummary: (month: string) =>
+    request<BudgetSummaryResponse>(`/budgets/summary?month=${encodeURIComponent(month)}`),
+  createBudget: (body: {
+    category_id: string;
+    monthly_limit: string;
+    alert_threshold_pct: number;
+  }) => request<unknown>("/budgets", { method: "POST", body: JSON.stringify(body) }),
+  deleteBudget: (id: string) => request<void>(`/budgets/${id}`, { method: "DELETE" }),
+  getAntExpenses: (month: string, threshold: string) =>
+    request<AntExpensesReport>(
+      `/analytics/ant-expenses?month=${encodeURIComponent(month)}&threshold=${encodeURIComponent(threshold)}`
+    ),
 };
