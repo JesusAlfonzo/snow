@@ -118,9 +118,9 @@ Sistema web y bot de Telegram auto-alojable (Open Source) para la administració
 
 ### Fase 2: Motor de Transacciones (Core Financiero)
 
-- [ ] Implementar creación de ingresos, gastos y transferencias (incluyendo transferencias entre cuentas de distinta moneda) dentro de transacciones ACID.
-- [ ] Implementar cálculo automático de equivalente en moneda refugio al momento de registrar.
-- [ ] Escribir suite de tests de integración para validar saldos, rollbacks y precisión decimal.
+- [x] Implementar creación de ingresos, gastos y transferencias (incluyendo transferencias entre cuentas de distinta moneda) dentro de transacciones ACID.
+- [x] Implementar cálculo automático de equivalente en moneda refugio al momento de registrar.
+- [x] Escribir suite de tests de integración para validar saldos, rollbacks y precisión decimal.
 
 ### Fase 3: Deudas Multimoneda y Suscripciones (`Asynq`)
 
