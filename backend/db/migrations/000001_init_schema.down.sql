@@ -1,0 +1,10 @@
+DROP TABLE IF EXISTS csv_templates;
+DROP TABLE IF EXISTS subscriptions;
+DROP TABLE IF EXISTS debt_payments;
+DROP TABLE IF EXISTS debts;
+DROP TABLE IF EXISTS transactions;
+DROP TABLE IF EXISTS categories;
+DROP TABLE IF EXISTS accounts;
+DROP TABLE IF EXISTS exchange_rates;
+DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS currencies;
