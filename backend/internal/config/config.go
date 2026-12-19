@@ -16,6 +16,10 @@ type Config struct {
 	JWTSecret         string
 	JWTTTLHours       int
 	SubscriptionsCron string
+	ExchangeRatesCron string
+	TelegramBotToken  string
+	BCVRateURL        string
+	BinanceP2PURL     string
 }
 
 func Load() (Config, error) {
@@ -42,6 +46,10 @@ func Load() (Config, error) {
 		JWTSecret:         getEnv("JWT_SECRET", "dev_insecure_jwt_secret_change_in_production"),
 		JWTTTLHours:       jwtTTLHours,
 		SubscriptionsCron: getEnv("SUBSCRIPTIONS_CRON", "0 8 * * *"),
+		ExchangeRatesCron: getEnv("EXCHANGE_RATES_CRON", "0 */2 * * *"),
+		TelegramBotToken:  getEnv("TELEGRAM_BOT_TOKEN", ""),
+		BCVRateURL:        getEnv("BCV_RATE_URL", "https://ve.dolarapi.com/v1/dolares/oficial"),
+		BinanceP2PURL:     getEnv("BINANCE_P2P_URL", "https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search"),
 	}
 
 	if cfg.DatabaseURL == "" {
