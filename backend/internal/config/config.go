@@ -13,12 +13,22 @@ type Config struct {
 	RedisAddr     string
 	RedisPassword string
 	RedisDB       int
+	JWTSecret     string
+	JWTTTLHours   int
 }
 
 func Load() (Config, error) {
 	redisDB, err := getEnvInt("REDIS_DB", 0)
 	if err != nil {
 		return Config{}, fmt.Errorf("invalid REDIS_DB: %w", err)
+	}
+
+	jwtTTLHours, err := getEnvInt("JWT_TTL_HOURS", 24)
+	if err != nil {
+		return Config{}, fmt.Errorf("invalid JWT_TTL_HOURS: %w", err)
+	}
+	if jwtTTLHours <= 0 {
+		return Config{}, fmt.Errorf("JWT_TTL_HOURS must be positive")
 	}
 
 	cfg := Config{
@@ -28,6 +38,8 @@ func Load() (Config, error) {
 		RedisAddr:     getEnv("REDIS_ADDR", "localhost:6379"),
 		RedisPassword: getEnv("REDIS_PASSWORD", ""),
 		RedisDB:       redisDB,
+		JWTSecret:     getEnv("JWT_SECRET", "dev_insecure_jwt_secret_change_in_production"),
+		JWTTTLHours:   jwtTTLHours,
 	}
 
 	if cfg.DatabaseURL == "" {
@@ -35,6 +47,12 @@ func Load() (Config, error) {
 	}
 	if cfg.RedisAddr == "" {
 		return Config{}, fmt.Errorf("REDIS_ADDR is required")
+	}
+	if cfg.JWTSecret == "" {
+		return Config{}, fmt.Errorf("JWT_SECRET is required")
+	}
+	if cfg.AppEnv == "production" && cfg.JWTSecret == "dev_insecure_jwt_secret_change_in_production" {
+		return Config{}, fmt.Errorf("JWT_SECRET must be explicitly set in production")
 	}
 
 	return cfg, nil
