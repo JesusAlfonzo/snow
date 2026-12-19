@@ -2,5 +2,8 @@
 backend/bin/
 backend/*.exe
 backend/tmp/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
 *.log
 .DS_Store

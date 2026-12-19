@@ -1,0 +1,9 @@
+bin
+tmp
+.git
+.gitignore
+.env
+.env*.local
+*.exe
+*.log
+.DS_Store

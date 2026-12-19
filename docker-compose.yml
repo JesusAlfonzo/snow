@@ -39,6 +39,71 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: snow_api
+    restart: unless-stopped
+    command: ["/app/api"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      API_PORT: 8080
+      DATABASE_URL: postgres://${POSTGRES_USER:-snow}:${POSTGRES_PASSWORD:-snow_dev_password}@postgres:5432/${POSTGRES_DB:-snow_db}?sslmode=disable
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_DB: ${REDIS_DB:-0}
+      JWT_SECRET: ${JWT_SECRET:-change_me_to_a_long_random_secret_in_production}
+      JWT_TTL_HOURS: ${JWT_TTL_HOURS:-24}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
+    ports:
+      - "${API_PORT:-8080}:8080"
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: snow_worker
+    restart: unless-stopped
+    command: ["/app/worker"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgres://${POSTGRES_USER:-snow}:${POSTGRES_PASSWORD:-snow_dev_password}@postgres:5432/${POSTGRES_DB:-snow_db}?sslmode=disable
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_DB: ${REDIS_DB:-0}
+      JWT_SECRET: ${JWT_SECRET:-change_me_to_a_long_random_secret_in_production}
+      SUBSCRIPTIONS_CRON: ${SUBSCRIPTIONS_CRON:-0 8 * * *}
+      EXCHANGE_RATES_CRON: ${EXCHANGE_RATES_CRON:-0 */2 * * *}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      BCV_RATE_URL: ${BCV_RATE_URL:-https://ve.dolarapi.com/v1/dolares/oficial}
+      BINANCE_P2P_URL: ${BINANCE_P2P_URL:-https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search}
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080/api/v1}
+    container_name: snow_frontend
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080/api/v1}
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+
 volumes:
   snow_postgres_data:
   snow_redis_data:
