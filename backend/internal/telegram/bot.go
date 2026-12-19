@@ -14,6 +14,7 @@ import (
 
 	"snow/backend/db/sqlc"
 	"snow/backend/internal/services"
+	"snow/backend/internal/sse"
 )
 
 const (
@@ -28,9 +29,16 @@ type BotHandler struct {
 	queries     sqlc.Querier
 	txService   *services.TransactionService
 	rateService *services.ExchangeRateService
-	accService  *services.AccountService
-	catService  *services.CategoryService
-	logger      *slog.Logger
+	accService    *services.AccountService
+	catService    *services.CategoryService
+	budgetService *services.BudgetService
+	publisher     sse.Publisher
+	logger        *slog.Logger
+}
+
+func (b *BotHandler) SetAlertHooks(budgetService *services.BudgetService, publisher sse.Publisher) {
+	b.budgetService = budgetService
+	b.publisher = publisher
 }
 
 func NewBotHandler(
@@ -258,6 +266,37 @@ func (b *BotHandler) handleMovement(ctx context.Context, chatID int64, user sqlc
 		created.RefugeAmount.StringFixed(2),
 		created.RefugeCurrencyCode,
 	)
+
+	if b.publisher != nil {
+		if pubErr := b.publisher.PublishUserEvent(ctx, user.ID, "transaction_created", created); pubErr != nil && b.logger != nil {
+			b.logger.Warn("failed to publish telegram transaction sse event", "error", pubErr)
+		}
+	}
+
+	if parsed.Type == "gasto" && b.budgetService != nil && created.CategoryID.Valid {
+		alert, alertErr := b.budgetService.CheckBudgetAlert(ctx, user.ID, created.CategoryID.UUID, created.TransactionDate.Time)
+		if alertErr == nil && alert != nil {
+			if b.publisher != nil {
+				if pubErr := b.publisher.PublishUserEvent(ctx, user.ID, "budget_alert", alert); pubErr != nil && b.logger != nil {
+					b.logger.Warn("failed to publish budget_alert sse event", "error", pubErr)
+				}
+			}
+			prefix := "⚠️ Alerta de presupuesto"
+			if alert.Status == "excedido" {
+				prefix = "🚨 Presupuesto excedido"
+			}
+			reply += fmt.Sprintf(
+				"\n\n%s (%s): %s / %s %s (%s%%)",
+				prefix,
+				alert.CategoryName,
+				alert.SpentAmount.StringFixed(2),
+				alert.MonthlyLimit.StringFixed(2),
+				alert.CurrencyCode,
+				alert.ConsumedPct.StringFixed(1),
+			)
+		}
+	}
+
 	return b.sender.SendMessage(ctx, chatID, reply, nil)
 }
 

@@ -81,17 +81,26 @@ func main() {
 	subscriptionService := services.NewSubscriptionService(queries, txRunner)
 	dashboardService := services.NewDashboardService(queries)
 	csvService := services.NewCSVService(queries, txRunner)
+	cardService := services.NewCardService(queries, txRunner)
+	budgetService := services.NewBudgetService(queries)
+
+	var botSender telegram.BotSender
+	if cfg.TelegramBotToken != "" {
+		botSender = telegram.NewHTTPBotClient(cfg.TelegramBotToken)
+	}
 
 	healthHandler := handlers.NewHealthHandler(dbPool, redisClient, logger)
 	authHandler := handlers.NewAuthHandler(authService, logger)
 	exchangeRateHandler := handlers.NewExchangeRateHandler(exchangeRateService, logger)
 	accountHandler := handlers.NewAccountHandler(accountService, logger)
 	categoryHandler := handlers.NewCategoryHandler(categoryService, logger)
-	transactionHandler := handlers.NewTransactionHandler(transactionService, logger)
+	transactionHandler := handlers.NewTransactionHandler(transactionService, budgetService, ssePublisher, botSender, logger)
 	debtHandler := handlers.NewDebtHandler(debtService, logger)
 	subscriptionHandler := handlers.NewSubscriptionHandler(subscriptionService, logger)
 	dashboardHandler := handlers.NewDashboardHandler(dashboardService, logger)
 	csvHandler := handlers.NewCSVHandler(csvService, ssePublisher, logger)
+	cardHandler := handlers.NewCardHandler(cardService, ssePublisher, logger)
+	budgetHandler := handlers.NewBudgetHandler(budgetService, logger)
 	sseHandler := handlers.NewSSEHandler(redisClient, tokenManager, logger)
 	telegramStore := telegram.NewRedisStateStore(redisClient)
 	telegramHandler := handlers.NewTelegramHandler(telegramStore, logger)
@@ -174,6 +183,27 @@ func main() {
 				s.Put("/{id}", subscriptionHandler.Update)
 				s.Delete("/{id}", subscriptionHandler.Delete)
 			})
+
+			protected.Route("/cards", func(c chi.Router) {
+				c.Post("/", cardHandler.Create)
+				c.Get("/", cardHandler.List)
+				c.Put("/{id}", cardHandler.Update)
+				c.Delete("/{id}", cardHandler.Delete)
+				c.Post("/{id}/pay", cardHandler.PayCard)
+				c.Post("/installments", cardHandler.CreateInstallment)
+				c.Get("/installments", cardHandler.ListInstallments)
+				c.Delete("/installments/{id}", cardHandler.DeleteInstallment)
+			})
+
+			protected.Route("/budgets", func(b chi.Router) {
+				b.Post("/", budgetHandler.Create)
+				b.Get("/", budgetHandler.List)
+				b.Put("/{id}", budgetHandler.Update)
+				b.Delete("/{id}", budgetHandler.Delete)
+				b.Get("/summary", budgetHandler.Summary)
+			})
+
+			protected.Get("/analytics/ant-expenses", budgetHandler.AntExpenses)
 
 			protected.Post("/telegram/link-code", telegramHandler.CreateLinkCode)
 		})

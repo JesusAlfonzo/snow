@@ -81,11 +81,15 @@ func (w *SubscriptionsWorker) HandleProcessDueSubscriptions(ctx context.Context,
 	return nil
 }
 
-func RegisterHandlers(mux *asynq.ServeMux, subWorker *SubscriptionsWorker, ratesWorker *ExchangeRatesWorker) {
+func RegisterHandlers(mux *asynq.ServeMux, subWorker *SubscriptionsWorker, ratesWorker *ExchangeRatesWorker, phase7Worker *Phase7Worker) {
 	if subWorker != nil {
 		mux.HandleFunc(TaskProcessDueSubscriptions, subWorker.HandleProcessDueSubscriptions)
 	}
 	if ratesWorker != nil {
 		mux.HandleFunc(TaskFetchExchangeRates, ratesWorker.HandleFetchExchangeRates)
+	}
+	if phase7Worker != nil {
+		mux.HandleFunc(TaskCardPaymentReminders, phase7Worker.HandleCardPaymentReminders)
+		mux.HandleFunc(TaskWeeklyAntExpenses, phase7Worker.HandleWeeklyAntExpenses)
 	}
 }

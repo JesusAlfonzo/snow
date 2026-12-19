@@ -10,11 +10,16 @@ import (
 	"github.com/shopspring/decimal"
 
 	"snow/backend/internal/services"
+	"snow/backend/internal/sse"
+	"snow/backend/internal/telegram"
 )
 
 type TransactionHandler struct {
-	service *services.TransactionService
-	logger  *slog.Logger
+	service       *services.TransactionService
+	budgetService *services.BudgetService
+	publisher     sse.Publisher
+	botSender     telegram.BotSender
+	logger        *slog.Logger
 }
 
 type createTransactionRequest struct {
@@ -35,10 +40,19 @@ type updateTransactionStatusRequest struct {
 	Status string `json:"status"`
 }
 
-func NewTransactionHandler(service *services.TransactionService, logger *slog.Logger) *TransactionHandler {
+func NewTransactionHandler(
+	service *services.TransactionService,
+	budgetService *services.BudgetService,
+	publisher sse.Publisher,
+	botSender telegram.BotSender,
+	logger *slog.Logger,
+) *TransactionHandler {
 	return &TransactionHandler{
-		service: service,
-		logger:  logger,
+		service:       service,
+		budgetService: budgetService,
+		publisher:     publisher,
+		botSender:     botSender,
+		logger:        logger,
 	}
 }
 
@@ -71,6 +85,37 @@ func (h *TransactionHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		handleServiceError(w, h.logger, err)
 		return
+	}
+
+	if h.publisher != nil {
+		if pubErr := h.publisher.PublishUserEvent(r.Context(), userID, "transaction_created", created); pubErr != nil && h.logger != nil {
+			h.logger.Warn("failed to publish transaction_created sse event", "error", pubErr)
+		}
+	}
+
+	if created.Type == "gasto" && created.Status == "confirmado" && created.CategoryID.Valid && h.budgetService != nil {
+		alert, alertErr := h.budgetService.CheckBudgetAlert(r.Context(), userID, created.CategoryID.UUID, created.TransactionDate.Time)
+		if alertErr != nil && h.logger != nil {
+			h.logger.Warn("failed to check budget alert", "error", alertErr)
+		} else if alert != nil {
+			if h.publisher != nil {
+				if pubErr := h.publisher.PublishUserEvent(r.Context(), userID, "budget_alert", alert); pubErr != nil && h.logger != nil {
+					h.logger.Warn("failed to publish budget_alert sse event", "error", pubErr)
+				}
+			}
+			if h.botSender != nil && alert.TelegramChatID.Valid {
+				prefix := "⚠️ Alerta de presupuesto"
+				if alert.Status == "excedido" {
+					prefix = "🚨 Presupuesto excedido"
+				}
+				msg := prefix + "\n• Categoría: " + alert.CategoryName +
+					"\n• Gastado: " + alert.SpentAmount.StringFixed(2) + " / " + alert.MonthlyLimit.StringFixed(2) + " " + alert.CurrencyCode +
+					" (" + alert.ConsumedPct.StringFixed(1) + "%)"
+				if sendErr := h.botSender.SendMessage(r.Context(), alert.TelegramChatID.Int64, msg, nil); sendErr != nil && h.logger != nil {
+					h.logger.Warn("failed to send budget alert via telegram", "error", sendErr)
+				}
+			}
+		}
 	}
 
 	writeJSON(w, h.logger, http.StatusCreated, created)

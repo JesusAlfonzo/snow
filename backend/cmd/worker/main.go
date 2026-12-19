@@ -15,6 +15,7 @@ import (
 	"snow/backend/db/sqlc"
 	"snow/backend/internal/config"
 	"snow/backend/internal/services"
+	"snow/backend/internal/sse"
 	"snow/backend/internal/telegram"
 	"snow/backend/internal/workers"
 )
@@ -68,15 +69,18 @@ func main() {
 	transactionService := services.NewTransactionService(queries, txRunner)
 	accountService := services.NewAccountService(queries)
 	categoryService := services.NewCategoryService(queries)
+	budgetService := services.NewBudgetService(queries)
 
 	var (
-		botClient *telegram.HTTPBotClient
+		botClient  *telegram.HTTPBotClient
 		botHandler *telegram.BotHandler
-		notifier  workers.PendingSubscriptionNotifier
+		notifier   workers.PendingSubscriptionNotifier
+		botSender  telegram.BotSender
 	)
 
 	if cfg.TelegramBotToken != "" {
 		botClient = telegram.NewHTTPBotClient(cfg.TelegramBotToken)
+		botSender = botClient
 		botHandler = telegram.NewBotHandler(
 			botClient,
 			stateStore,
@@ -87,6 +91,7 @@ func main() {
 			categoryService,
 			logger,
 		)
+		botHandler.SetAlertHooks(budgetService, sse.NewRedisPublisher(redisClient))
 		notifier = botHandler
 	} else {
 		logger.Info("TELEGRAM_BOT_TOKEN not set; running worker without Telegram bot polling")
@@ -100,6 +105,7 @@ func main() {
 		cfg.BCVRateURL,
 		logger,
 	)
+	phase7Worker := workers.NewPhase7Worker(queries, budgetService, botSender, logger)
 
 	srv := asynq.NewServer(
 		redisOpt,
@@ -114,7 +120,7 @@ func main() {
 	)
 
 	mux := asynq.NewServeMux()
-	workers.RegisterHandlers(mux, subscriptionsWorker, ratesWorker)
+	workers.RegisterHandlers(mux, subscriptionsWorker, ratesWorker, phase7Worker)
 
 	scheduler := asynq.NewScheduler(
 		redisOpt,
@@ -136,6 +142,20 @@ func main() {
 		os.Exit(1)
 	}
 	logger.Info("registered exchange rates cron task", "entry_id", ratesEntryID, "cron", cfg.ExchangeRatesCron)
+
+	cardEntryID, err := scheduler.Register("0 9 * * *", workers.NewCardPaymentRemindersTask())
+	if err != nil {
+		logger.Error("failed to register card payment reminders cron task", "error", err)
+		os.Exit(1)
+	}
+	logger.Info("registered card payment reminders cron task", "entry_id", cardEntryID, "cron", "0 9 * * *")
+
+	antEntryID, err := scheduler.Register("0 20 * * 0", workers.NewWeeklyAntExpensesTask())
+	if err != nil {
+		logger.Error("failed to register weekly ant expenses cron task", "error", err)
+		os.Exit(1)
+	}
+	logger.Info("registered weekly ant expenses cron task", "entry_id", antEntryID, "cron", "0 20 * * 0")
 
 	pollCtx, pollCancel := context.WithCancel(context.Background())
 	defer pollCancel()
