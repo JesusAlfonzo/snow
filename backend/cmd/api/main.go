@@ -15,10 +15,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
+	"snow/backend/db"
 	"snow/backend/db/sqlc"
 	"snow/backend/internal/auth"
 	"snow/backend/internal/config"
 	"snow/backend/internal/handlers"
+	"snow/backend/internal/migrate"
 	"snow/backend/internal/services"
 	"snow/backend/internal/sse"
 	"snow/backend/internal/telegram"
@@ -43,8 +45,20 @@ func main() {
 	}
 	defer dbPool.Close()
 
-	if err := dbPool.Ping(ctx); err != nil {
-		logger.Warn("postgres not reachable on startup", "error", err)
+	if err := migrate.WaitForDB(context.Background(), dbPool, 10, 2*time.Second, logger); err != nil {
+		logger.Error("postgres connection failed during startup", "error", err)
+		os.Exit(1)
+	}
+
+	applied, migErr := migrate.RunUp(context.Background(), dbPool, db.MigrationsFS, "migrations", logger)
+	if migErr != nil && !errors.Is(migErr, migrate.ErrNoChange) {
+		logger.Error("failed to apply database migrations", "error", migErr)
+		os.Exit(1)
+	}
+	if errors.Is(migErr, migrate.ErrNoChange) {
+		logger.Info("database schema is up to date")
+	} else {
+		logger.Info("database migrations applied successfully", "count", applied)
 	}
 
 	redisClient := redis.NewClient(&redis.Options{
